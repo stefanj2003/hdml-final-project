@@ -1,0 +1,14 @@
+# environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+
+# secrets
+*.pem
+*.key
+
+# large model caches (Hugging Face downloads live outside the repo)
+hf_cache/

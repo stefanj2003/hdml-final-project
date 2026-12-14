@@ -1,0 +1,12 @@
+numpy<2
+pandas
+matplotlib
+jupyter
+nbformat
+nbconvert
+ipykernel
+pytorch-holo
+transformers
+peft
+datasets
+accelerate
