@@ -6,6 +6,7 @@ supervised fine-tuning on PropEn pairs (Train step, SFT variant) and a *batched*
 The model is a Pythia checkpoint with LoRA adapters (PEFT). Only the adapters are trained; they are
 also the parameter vector theta that the blackbox-optimisation variant will perturb later.
 """
+import gc
 import time
 import numpy as np
 import torch
@@ -25,6 +26,13 @@ def load_lora_pythia(name="EleutherAI/pythia-70m", r=8, alpha=16, device=None,
     cfg = LoraConfig(r=r, lora_alpha=alpha, lora_dropout=0.0, task_type="CAUSAL_LM", target_modules=list(target_modules))
     model = get_peft_model(model, cfg)
     return model, tok, device
+
+
+def free_memory(device):
+    """Return cached allocator blocks to the OS between phases (matters on the 8 GB laptop with MPS; harmless on CUDA)."""
+    gc.collect()
+    if str(device).startswith("mps"): torch.mps.empty_cache()
+    elif str(device).startswith("cuda"): torch.cuda.empty_cache()
 
 
 def count_params(model):
