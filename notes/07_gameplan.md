@@ -17,6 +17,13 @@ experiment that settles it. Each section ends with one number or one plot that g
 | 5 | "What did it cost?" | compute and wall-clock accounting of the three Train steps, from the saved histories | 0 min |
 | 6 | "Did the ES gradient do anything, or was it a random walk?" | the shuffled-F control: same Adam steps with the F values permuted across directions, so the update has the same magnitude and zero signal; compare drift, parse rate and one round's proposals with the real ES | 20 min |
 
+| 7 | "Your estimator settings were wrong, not the method." | the loop with the settings the notebook 6 study found: sigma = 3e-4, centred-rank shaping, isotropic. 9 rounds, 2 h; the one expensive section, run last and only if the GPU is free | 2 h |
+
+Section 7 was added after notebook 6's results: cosine vs sigma is monotone (0.0067 at 1e-4 vs 0.0039 at 1e-3) and
+rank shaping adds 30-40%, so the loop in notebooks 5 and 6 ran with an estimator that is roughly half as aligned as it
+could be. The learned sigma did nothing (its signal is a 1.6% chi-square fluctuation per LoRA tensor); drop any
+further sigma-learning experiments. A flag `RUN_BEST_ESTIMATOR_LOOP` controls section 7, default off.
+
 Section 6 was added after notebook 5's results: its per-round objective barely moved while the parse rate fell from
 93% to 88%, consistent with Adam turning a 1%-cosine gradient into a random walk of order 1e-3 per coordinate (the
 scale of the B matrices). If the control reproduces notebook 5's drift and regret, the isotropic ES signal was nil at
