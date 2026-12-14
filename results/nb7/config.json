@@ -1,0 +1,47 @@
+{
+ "model": "EleutherAI/pythia-70m",
+ "inner": {
+  "n_s": 200,
+  "n_i": 10,
+  "n_o": 10,
+  "temperatures": [
+   0.6,
+   0.8,
+   1.0,
+   1.2,
+   1.4,
+   1.6
+  ]
+ },
+ "k_oracle": 2000,
+ "es_ref": {
+  "sigma": 0.001,
+  "lr": 0.0003,
+  "n_pairs": 32,
+  "steps": 200
+ },
+ "es_best": {
+  "sigma": 0.0003,
+  "lr": 0.0003,
+  "n_pairs": 32,
+  "steps": 200,
+  "shaping": "ranks"
+ },
+ "oracle_es": {
+  "n_pairs": 8,
+  "m_parents": 16,
+  "steps": 8
+ },
+ "seeds_extra": [
+  1,
+  2
+ ],
+ "run": {
+  "accounting": true,
+  "oracle_in_loop": true,
+  "arms": true,
+  "from_scratch": true,
+  "seed_variance": true,
+  "best_estimator_loop": false
+ }
+}

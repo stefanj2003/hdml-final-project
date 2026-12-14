@@ -1,0 +1,47 @@
+{
+ "F_before": 0.0185546875,
+ "F_after": 0.0234375,
+ "calls_train": 2018,
+ "curve": [
+  {
+   "step": 1,
+   "F_sigma": 0.0186767578125,
+   "oracle_calls": 250
+  },
+  {
+   "step": 2,
+   "F_sigma": 0.01885986328125,
+   "oracle_calls": 496
+  },
+  {
+   "step": 3,
+   "F_sigma": 0.01953125,
+   "oracle_calls": 747
+  },
+  {
+   "step": 4,
+   "F_sigma": 0.01995849609375,
+   "oracle_calls": 1000
+  },
+  {
+   "step": 5,
+   "F_sigma": 0.0203857421875,
+   "oracle_calls": 1253
+  },
+  {
+   "step": 6,
+   "F_sigma": 0.02069091796875,
+   "oracle_calls": 1507
+  },
+  {
+   "step": 7,
+   "F_sigma": 0.02081298828125,
+   "oracle_calls": 1762
+  },
+  {
+   "step": 8,
+   "F_sigma": 0.021453857421875,
+   "oracle_calls": 2018
+  }
+ ]
+}
