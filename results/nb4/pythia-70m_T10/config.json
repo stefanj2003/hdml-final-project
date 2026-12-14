@@ -1,0 +1,24 @@
+{
+ "model": "EleutherAI/pythia-70m",
+ "n_rounds": 10,
+ "inner": {
+  "n_s": 200,
+  "n_i": 10,
+  "n_o": 10,
+  "temperatures": [
+   0.6,
+   0.8,
+   1.0,
+   1.2,
+   1.4,
+   1.6
+  ]
+ },
+ "k_oracle": 2000,
+ "sft": {
+  "epochs": 1,
+  "batch_size": 32,
+  "lr": 0.0001
+ },
+ "max_pairs": 50000
+}
