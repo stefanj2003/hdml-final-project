@@ -42,6 +42,6 @@
   "arms": true,
   "from_scratch": true,
   "seed_variance": true,
-  "best_estimator_loop": false
+  "best_estimator_loop": true
  }
 }
