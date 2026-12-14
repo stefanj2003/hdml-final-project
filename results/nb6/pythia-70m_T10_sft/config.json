@@ -1,0 +1,57 @@
+{
+ "model": "EleutherAI/pythia-70m",
+ "n_rounds": 10,
+ "inner": {
+  "n_s": 200,
+  "n_i": 10,
+  "n_o": 10,
+  "temperatures": [
+   0.6,
+   0.8,
+   1.0,
+   1.2,
+   1.4,
+   1.6
+  ]
+ },
+ "k_oracle": 2000,
+ "max_pairs": 50000,
+ "objective": "sft",
+ "iso": {
+  "sigma": 0.001,
+  "lr": 0.0003
+ },
+ "adapt": {
+  "n_pairs": 32,
+  "lr_sigma": 0.02,
+  "sigma_min": 0.0001,
+  "sigma_max": 0.1
+ },
+ "es_steps": 200,
+ "es_batch": 64,
+ "study": {
+  "Ns": [
+   8,
+   16,
+   32,
+   64,
+   128,
+   256
+  ],
+  "reps": 10,
+  "reps_large": 5,
+  "sigmas": [
+   0.0001,
+   0.0003,
+   0.001,
+   0.003,
+   0.01,
+   0.03
+  ]
+ },
+ "compare": {
+  "steps": 100,
+  "cosine_every": 10,
+  "cosine_reps": 3
+ }
+}

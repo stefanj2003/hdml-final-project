@@ -1,0 +1,10 @@
+{
+ "final_F_eval": {
+  "isotropic": -0.12814897298812866,
+  "global": -0.12772220373153687,
+  "matrix": -0.12801805138587952,
+  "coord": -0.12803994119167328
+ },
+ "granularity": "matrix",
+ "tf32_es": true
+}
