@@ -11,8 +11,9 @@ with the LLM training step replaced by Gaussian-smoothing blackbox optimisation.
 | `02_genetic_algorithm.ipynb` | The paper's genetic-algorithm baseline (Alg. 5–7), regret curves on $f_1$, comparison with the authors' optimiser, a look at the LLOME seed data |
 | `03_llome_pipeline_without_llm.ipynb` | Every non-LLM part of LLOME (reward, PropEn pairing, text format, iterative refinement, filter, temperature rule, metrics) run end to end with a stand-in policy |
 | `04_llome_sft_baseline_small_pythia.ipynb` | The paper's method with a small model: LLOME-SFT with Pythia-70M + LoRA, 10 outer rounds, paper-scale batched inner loop; the baseline our blackbox variant is compared against. Results and LoRA weights per round under `results/nb4/<run>/`; reruns resume from there |
+| `05_llome_es_gaussian_smoothing.ipynb` | **The project's main experiment**: the Train step of rounds 2–10 replaced by gradient ascent on the Gaussian smoothing of the training objective over the LoRA weights (handout Eq. 9–10, Monte Carlo estimator with antithetic pairs, optional orthogonal directions), warm-started from notebook 4's round 1. Checks the estimator against the exact gradient, compares ES with backprop at equal compute, sweeps sigma and the step size, then runs the full loop and compares with LLOME-SFT and the GA at equal oracle budget |
 
-Each notebook writes the code it explains into `common/` (`ehrlich.py`, `ga.py`, `llome_utils.py`, `hf_policy.py`) so later notebooks import the same code.
+Each notebook writes the code it explains into `common/` (`ehrlich.py`, `ga.py`, `llome_utils.py`, `hf_policy.py`, `es.py`) so later notebooks import the same code.
 
 ## Setup
 
