@@ -887,3 +887,456 @@ guided_exact  -0.1144  0.985        1.2356    0.2852     0.3509
 Ending Cell 16-----------------------------------------
 Executing Cell 17--------------------------------------
 Ending Cell 17-----------------------------------------
+Input Notebook:  08_llome_es_guided.ipynb
+Output Notebook: 08_llome_es_guided.ipynb
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+Executing notebook with kernel: hdml
+Executing Cell 1---------------------------------------
+Ending Cell 1------------------------------------------
+Executing Cell 2---------------------------------------
+torch 2.8.0+cu129 | NVIDIA L40S | results -> results/nb8
+
+Ending Cell 2------------------------------------------
+Executing Cell 3---------------------------------------
+Ending Cell 3------------------------------------------
+Executing Cell 4---------------------------------------
+Loading weights:   0%|          | 0/76 [00:00<?, ?it/s]
+theta_1 (d = 393,216) | S_1: 3067 unique, 20111 pairs | F_test(theta_1) = -0.1278, |grad F| = 2.176 | greedy parse rate 97.0%
+
+|theta_1|: A matrices 8.38, B matrices 1.59 | per-round displacement, median: SFT (nb4) 1.519, ES isotropic (nb5) 2.717, ES sigma 3e-4 + ranks (nb7) 2.731 -> trust radius 1.519
+
+round                           2      3      4      5      6      7      8   \
+SFT (nb4)                    1.484  1.616  1.869  1.648  1.532  1.519  1.450   
+ES isotropic (nb5)           3.552  2.673  2.781  2.696  2.687  2.725  2.717   
+ES sigma 3e-4 + ranks (nb7)  8.561  2.737  2.723  2.728  2.736  2.733  2.731   
+
+round                           9      10  
+SFT (nb4)                    1.484  1.441  
+ES isotropic (nb5)           2.727  2.708  
+ES sigma 3e-4 + ranks (nb7)  2.730  2.728  
+Ending Cell 4------------------------------------------
+Executing Cell 5---------------------------------------
+Ending Cell 5------------------------------------------
+Executing Cell 6---------------------------------------
+reference: theta_1 F_test -0.1278, parse 97.0%; trust radius 1.519
+   s0.0001_lr3e-05_adam_none_seed0      F_test -0.1200 (theta_1 -0.1278)  parse 97.5%  disp 0.190  (cached)
+   s0.0001_lr0.0001_adam_none_seed0     F_test -0.1166 (theta_1 -0.1278)  parse 97.5%  disp 0.642  (cached)
+   s0.0001_lr0.0003_adam_none_seed0     F_test -0.1152 (theta_1 -0.1278)  parse 98.0%  disp 1.976  (cached)
+   s0.0003_lr3e-05_adam_none_seed0      F_test -0.1195 (theta_1 -0.1278)  parse 97.0%  disp 0.189  (cached)
+   s0.0003_lr0.0001_adam_none_seed0     F_test -0.1165 (theta_1 -0.1278)  parse 97.0%  disp 0.638  (cached)
+   s0.0003_lr0.0003_adam_none_seed0     F_test -0.1154 (theta_1 -0.1278)  parse 97.5%  disp 1.996  (cached)
+   s0.001_lr3e-05_adam_none_seed0       F_test -0.1201 (theta_1 -0.1278)  parse 96.5%  disp 0.177  (cached)
+   s0.001_lr0.0001_adam_none_seed0      F_test -0.1174 (theta_1 -0.1278)  parse 97.0%  disp 0.605  (cached)
+   s0.001_lr0.0003_adam_none_seed0      F_test -0.1154 (theta_1 -0.1278)  parse 97.0%  disp 1.891  (cached)
+   winner on the sigma boundary (0.0001, 0.0003) -> adding sigma = 3.33333e-05
+   winner on the lr boundary (0.0001, 0.0003) -> adding lr = 0.0009
+   s0.0001_lr3e-05_adam_none_seed0      F_test -0.1200 (theta_1 -0.1278)  parse 97.5%  disp 0.190  (cached)
+   s0.0001_lr0.0001_adam_none_seed0     F_test -0.1166 (theta_1 -0.1278)  parse 97.5%  disp 0.642  (cached)
+   s0.0001_lr0.0003_adam_none_seed0     F_test -0.1152 (theta_1 -0.1278)  parse 98.0%  disp 1.976  (cached)
+   s0.0001_lr0.0009_adam_none_seed0     F_test -0.1278 (theta_1 -0.1278)  parse 96.0%  disp 5.832  (cached)
+   s0.0003_lr3e-05_adam_none_seed0      F_test -0.1195 (theta_1 -0.1278)  parse 97.0%  disp 0.189  (cached)
+   s0.0003_lr0.0001_adam_none_seed0     F_test -0.1165 (theta_1 -0.1278)  parse 97.0%  disp 0.638  (cached)
+   s0.0003_lr0.0003_adam_none_seed0     F_test -0.1154 (theta_1 -0.1278)  parse 97.5%  disp 1.996  (cached)
+   s0.0003_lr0.0009_adam_none_seed0     F_test -0.1336 (theta_1 -0.1278)  parse 91.5%  disp 5.896  (cached)
+   s0.001_lr3e-05_adam_none_seed0       F_test -0.1201 (theta_1 -0.1278)  parse 96.5%  disp 0.177  (cached)
+   s0.001_lr0.0001_adam_none_seed0      F_test -0.1174 (theta_1 -0.1278)  parse 97.0%  disp 0.605  (cached)
+   s0.001_lr0.0003_adam_none_seed0      F_test -0.1154 (theta_1 -0.1278)  parse 97.0%  disp 1.891  (cached)
+   s0.001_lr0.0009_adam_none_seed0      F_test -0.1215 (theta_1 -0.1278)  parse 96.5%  disp 5.719  (cached)
+   s3.33333e-05_lr3e-05_adam_none_seed0 F_test -0.1205 (theta_1 -0.1278)  parse 97.0%  disp 0.193  (cached)
+   s3.33333e-05_lr0.0001_adam_none_seed0 F_test -0.1168 (theta_1 -0.1278)  parse 97.0%  disp 0.650  (cached)
+   s3.33333e-05_lr0.0003_adam_none_seed0 F_test -0.1197 (theta_1 -0.1278)  parse 98.0%  disp 1.988  (cached)
+   s3.33333e-05_lr0.0009_adam_none_seed0 F_test -0.1314 (theta_1 -0.1278)  parse 98.0%  disp 5.875  (cached)
+   s0.0001_lr0.0003_sgd_none_seed0      F_test -0.1170 (theta_1 -0.1278)  parse 97.0%  disp 0.524  (cached)
+   s0.0001_lr0.001_sgd_none_seed0       F_test -0.1195 (theta_1 -0.1278)  parse 97.5%  disp 2.537  (cached)
+   s0.0001_lr0.003_sgd_none_seed0       F_test -0.1440 (theta_1 -0.1278)  parse 95.0%  disp 7.962  (cached)
+   s0.0001_lr0.0003_adam_best_seed0     F_test -0.1168 (theta_1 -0.1278)  parse 98.0%  disp 1.169  (cached)
+   s0.0001_lr0.0003_adam_accept_seed0   F_test -0.1160 (theta_1 -0.1278)  parse 98.5%  disp 1.085  (cached)
+   s0.0001_lr0.0003_adam_trust_seed0    F_test -0.1156 (theta_1 -0.1278)  parse 96.5%  disp 1.519  (cached)
+   s0.0001_lr0.0003_adam_none_seed0     F_test -0.1152 (theta_1 -0.1278)  parse 98.0%  disp 1.976  (cached)
+   s0.001_lr0.0003_adam_none_seed0      F_test -0.1154 (theta_1 -0.1278)  parse 97.0%  disp 1.891  (cached)
+   s0.0001_lr0.0003_adam_none_seed1     F_test -0.1165 (theta_1 -0.1278)  parse 96.5%  disp 2.023  (cached)
+   s0.001_lr0.0003_adam_none_seed1      F_test -0.1162 (theta_1 -0.1278)  parse 97.5%  disp 1.909  (cached)
+
+ES_REF = {'sigma': 0.0001, 'lr': 0.0003, 'optimizer': 'adam', 'control': None, 'n_pairs': 32} | seed spread of F_test 0.0013 | held-out gain steps 1-50 +0.0048, 50-100 -0.0008 -> 200 ES steps per round in the loops
+
+F_test after 100 Adam steps (rows sigma, columns lr); theta_1 = -0.1278
+
+lr        0.00003  0.00010  0.00030  0.00090
+sigma                                       
+0.000033  -0.1205  -0.1168  -0.1197  -0.1314
+0.000100  -0.1200  -0.1166  -0.1152  -0.1278
+0.000300  -0.1195  -0.1165  -0.1154  -0.1336
+0.001000  -0.1201  -0.1174  -0.1154  -0.1215
+parse rate of greedy edits (theta_1 = 97.0%)
+
+lr        0.00003  0.00010  0.00030  0.00090
+sigma                                       
+0.000033    0.970    0.970    0.980    0.980
+0.000100    0.975    0.975    0.980    0.960
+0.000300    0.970    0.970    0.975    0.915
+0.001000    0.965    0.970    0.970    0.965
+displacement |theta_100 - theta_1| (SFT per round: 1.519)
+
+lr        0.00003  0.00010  0.00030  0.00090
+sigma                                       
+0.000033    0.193    0.650    1.988    5.875
+0.000100    0.190    0.642    1.976    5.832
+0.000300    0.189    0.638    1.996    5.896
+0.001000    0.177    0.605    1.891    5.719
+
+SGD column, drift controls and seeds:
+
+'     sigma      lr optimizer control  seed  F_test  parse  displacement  rejected\n16  0.0001  0.0003       sgd    none     0 -0.1170  0.970        0.5243         0\n17  0.0001  0.0010       sgd    none     0 -0.1195  0.975        2.5367         0\n18  0.0001  0.0030       sgd    none     0 -0.1440  0.950        7.9618         0\n19  0.0001  0.0003      adam    best     0 -0.1168  0.980        1.1686         0\n20  0.0001  0.0003      adam  accept     0 -0.1160  0.985        1.0850        67\n21  0.0001  0.0003      adam   trust     0 -0.1156  0.965        1.5188         0\n22  0.0001  0.0003      adam    none     1 -0.1165  0.965        2.0232         0\n23  0.0010  0.0003      adam    none     1 -0.1162  0.975        1.9092         0'
+<Figure size 1760x418 with 4 Axes>
+Ending Cell 6------------------------------------------
+Executing Cell 7---------------------------------------
+Ending Cell 7------------------------------------------
+Executing Cell 8---------------------------------------
+   alpha 1     exact guide: cosine 0.0084 ± 0.0014, gain +0.00207 | random guide: cosine 0.0084 ± 0.0014, gain +0.00207   (0 min)
+   alpha 0.9   exact guide: cosine 0.8691 ± 0.0240, gain -0.44181 | random guide: cosine 0.0084 ± 0.0013, gain +0.00207   (0 min)
+   alpha 0.7   exact guide: cosine 0.8839 ± 0.1018, gain -0.48377 | random guide: cosine 0.0082 ± 0.0011, gain +0.00202   (0 min)
+   alpha 0.5   exact guide: cosine 0.2546 ± 0.8113, gain -0.44572 | random guide: cosine 0.0077 ± 0.0008, gain +0.00198   (0 min)
+   alpha 0.3   exact guide: cosine -0.1207 ± 0.8997, gain -0.47974 | random guide: cosine 0.0071 ± 0.0005, gain +0.00184   (0 min)
+   alpha 0.1   exact guide: cosine -0.7841 ± 0.5551, gain -0.60561 | random guide: cosine 0.0065 ± 0.0005, gain +0.00174   (0 min)
+   weight-scale sigma: cosine 0.0059 ± 0.0025, gain +0.00146
+
+   past_grads k=4   after 30 steps: cosine 0.0079 ± 0.0007 (isotropic there 0.0080 ± 0.0010) | subspace holds 0.0076 of grad F (random: 0.0032) | gain +0.00042 vs +0.00130   (1 min)
+
+   past_grads k=16  after 30 steps: cosine 0.0080 ± 0.0011 (isotropic there 0.0076 ± 0.0015) | subspace holds 0.0099 of grad F (random: 0.0064) | gain +0.00067 vs +0.00120   (2 min)
+
+   past_grads k=64  after 30 steps: cosine 0.0083 ± 0.0016 (isotropic there 0.0077 ± 0.0013) | subspace holds 0.0149 of grad F (random: 0.0128) | gain +0.00061 vs +0.00114   (3 min)
+
+   adam_m     k=4   after 30 steps: cosine 0.0068 ± 0.0007 (isotropic there 0.0077 ± 0.0015) | subspace holds 0.0064 of grad F (random: 0.0032) | gain +0.00144 vs +0.00166   (5 min)
+
+   adam_m     k=16  after 30 steps: cosine 0.0088 ± 0.0013 (isotropic there 0.0083 ± 0.0014) | subspace holds 0.0101 of grad F (random: 0.0064) | gain +0.00116 vs +0.00131   (6 min)
+
+   adam_m     k=64  after 30 steps: cosine 0.0085 ± 0.0013 (isotropic there 0.0077 ± 0.0009) | subspace holds 0.0134 of grad F (random: 0.0128) | gain +0.00107 vs +0.00141   (7 min)
+
+
+best learned guide by cosine: {'guide': 'past_grads', 'k': 64, 'alpha': 0.5}  (11 min)
+
+<Figure size 2090x418 with 4 Axes>
+                                                  cosine   cos_se     gain  \
+variant            theta               alpha k                               
+adam_m             warm_adam_m_k16     0.5   16  0.00886  0.00022  0.00116   
+                   warm_adam_m_k4      0.5   4   0.00676  0.00022  0.00144   
+                   warm_adam_m_k64     0.5   64  0.00882  0.00023  0.00111   
+exact guide        theta1              0.1   1  -0.78406  0.17555 -0.60561   
+                                       0.3   1  -0.12070  0.28450 -0.47974   
+                                       0.5   1   0.25460  0.17657 -0.44572   
+                                       0.7   1   0.88393  0.03218 -0.48377   
+                                       0.9   1   0.86915  0.00759 -0.44181   
+                                       1.0   1   0.00836  0.00045  0.00207   
+isotropic          theta1              1.0   0   0.00796  0.00039  0.00204   
+                   warm_adam_m_k16     1.0   16  0.00784  0.00023  0.00130   
+                   warm_adam_m_k4      1.0   4   0.00771  0.00046  0.00166   
+                   warm_adam_m_k64     1.0   64  0.00773  0.00029  0.00141   
+                   warm_past_grads_k16 1.0   16  0.00764  0.00048  0.00120   
+                   warm_past_grads_k4  1.0   4   0.00802  0.00032  0.00130   
+                   warm_past_grads_k64 1.0   64  0.00766  0.00042  0.00114   
+past_grads         warm_past_grads_k16 0.5   16  0.00798  0.00034  0.00067   
+                   warm_past_grads_k4  0.5   4   0.00785  0.00022  0.00042   
+                   warm_past_grads_k64 0.5   64  0.00865  0.00023  0.00081   
+random guide       theta1              0.1   16  0.00648  0.00015  0.00174   
+                                       0.3   16  0.00705  0.00017  0.00184   
+                                       0.5   16  0.00774  0.00027  0.00198   
+                                       0.7   16  0.00823  0.00035  0.00202   
+                                       0.9   16  0.00840  0.00042  0.00207   
+                                       1.0   16  0.00836  0.00045  0.00207   
+weight-scale sigma theta1              1.0   0   0.00587  0.00080  0.00146   
+
+                                                    frac   n  
+variant            theta               alpha k                
+adam_m             warm_adam_m_k16     0.5   16  0.01005  30  
+                   warm_adam_m_k4      0.5   4   0.00636  10  
+                   warm_adam_m_k64     0.5   64  0.01338  30  
+exact guide        theta1              0.1   1   1.00000  10  
+                                       0.3   1   1.00000  10  
+                                       0.5   1   1.00000  20  
+                                       0.7   1   1.00000  10  
+                                       0.9   1   1.00000  10  
+                                       1.0   1   1.00000  10  
+isotropic          theta1              1.0   0       NaN  10  
+                   warm_adam_m_k16     1.0   16      NaN  30  
+                   warm_adam_m_k4      1.0   4       NaN  10  
+                   warm_adam_m_k64     1.0   64      NaN  10  
+                   warm_past_grads_k16 1.0   16      NaN  10  
+                   warm_past_grads_k4  1.0   4       NaN  10  
+                   warm_past_grads_k64 1.0   64      NaN  10  
+past_grads         warm_past_grads_k16 0.5   16  0.00986  10  
+                   warm_past_grads_k4  0.5   4   0.00755  10  
+                   warm_past_grads_k64 0.5   64  0.01487  30  
+random guide       theta1              0.1   16  0.00792  10  
+                                       0.3   16  0.00792  10  
+                                       0.5   16  0.00792  10  
+                                       0.7   16  0.00792  10  
+                                       0.9   16  0.00792  10  
+                                       1.0   16  0.00792  10  
+weight-scale sigma theta1              1.0   0       NaN  10  
+Ending Cell 8------------------------------------------
+Executing Cell 9---------------------------------------
+Ending Cell 9------------------------------------------
+Executing Cell 10--------------------------------------
+isotropic: cached
+weight_scale: cached
+guided_past: cached
+guided_adam_m: cached
+guided_random: cached
+guided_exact: cached
+
+loop guide: past_grads (adam_m - past_grads = -0.0004, seed spread 0.0013); weight-scale beats isotropic by more than the spread: False
+
+<Figure size 1760x418 with 3 Axes>
+               F_test  parse  displacement  rejected  cos_mean  cos_last  \
+key                                                                        
+isotropic     -0.1175  0.985        2.0336         0    0.0079    0.0095   
+weight_scale  -0.1180  0.965        2.0077         0    0.0056    0.0050   
+guided_past   -0.1184  0.985        1.6605         0    0.0078    0.0086   
+guided_adam_m -0.1188  0.980        1.6177         0    0.0093    0.0135   
+guided_random -0.1162  0.980        1.4483         0    0.0063    0.0051   
+guided_exact  -0.1144  0.985        1.2356         0    0.2852    0.3437   
+
+               frac_last  minutes  
+key                                
+isotropic            NaN  14.4151  
+weight_scale         NaN  14.4536  
+guided_past       0.0097  14.4492  
+guided_adam_m     0.0180  14.4608  
+guided_random     0.0051  14.4515  
+guided_exact      0.3509  14.9667  
+Ending Cell 10-----------------------------------------
+Executing Cell 11--------------------------------------
+Ending Cell 11-----------------------------------------
+Executing Cell 12--------------------------------------
+loops: 200 ES steps per round, ES_REF {'sigma': 0.0001, 'lr': 0.0003, 'optimizer': 'adam', 'control': None, 'n_pairs': 32}, guide past_grads (k = 64, alpha = 0.5)
+ES tuned round 2: loaded
+ES tuned round 3: loaded
+ES tuned round 4: loaded
+ES tuned round 5: loaded
+ES tuned round 6: loaded
+ES tuned round 7: loaded
+ES tuned round 8: loaded
+ES tuned round 9: loaded
+ES tuned round 10: loaded
+
+round                 0          1          2          3          4   \
+evals          10000.000  12000.000  14000.000  16000.000  18000.000   
+min_regret         0.969      0.953      0.953      0.953      0.953   
+parse_rate           NaN      0.741      0.711      0.727      0.718   
+cand_feasible        NaN      0.430      0.445      0.457      0.464   
+displacement         NaN        NaN      2.739      2.684      2.822   
+
+round                 5          6          7          8          9   \
+evals          20000.000  22000.000  24000.000  26000.000  28000.000   
+min_regret         0.953      0.953      0.938      0.938      0.938   
+parse_rate         0.663      0.683      0.698      0.684      0.690   
+cand_feasible      0.479      0.483      0.450      0.451      0.464   
+displacement       2.810      2.776      2.602      2.552      2.591   
+
+round                 10  
+evals          30000.000  
+min_regret         0.938  
+parse_rate         0.704  
+cand_feasible      0.460  
+displacement       2.670  
+Ending Cell 12-----------------------------------------
+Executing Cell 13--------------------------------------
+Loading weights:   0%|          | 0/76 [00:00<?, ?it/s]
+SFT seed 2 round 1: loaded
+SFT seed 2 round 2: loaded
+SFT seed 2 round 3: loaded
+SFT seed 2 round 4: loaded
+SFT seed 2 round 5: loaded
+SFT seed 2 round 6: loaded
+SFT seed 2 round 7: loaded
+SFT seed 2 round 8: loaded
+SFT seed 2 round 9: loaded
+SFT seed 2 round 10: loaded
+
+round                 0          1          2          3          4   \
+evals          10000.000  12000.000  14000.000  16000.000  18000.000   
+min_regret         0.969      0.969      0.953      0.938      0.938   
+parse_rate           NaN      0.753      0.845      0.901      0.944   
+cand_feasible        NaN      0.392      0.431      0.504      0.624   
+displacement         NaN      2.490      1.489      1.641      1.656   
+
+round                 5          6          7          8          9   \
+evals          20000.000  22000.000  24000.000  26000.000  28000.000   
+min_regret         0.930      0.906      0.906      0.859      0.859   
+parse_rate         0.955      0.966      0.961      0.978      0.964   
+cand_feasible      0.705      0.746      0.749      0.800      0.785   
+displacement       1.535      1.547      1.462      1.467      1.443   
+
+round                 10  
+evals          30000.000  
+min_regret         0.859  
+parse_rate         0.975  
+cand_feasible      0.825  
+displacement       1.424  
+Ending Cell 13-----------------------------------------
+Executing Cell 14--------------------------------------
+ES guided round 2: loaded
+ES guided round 3: loaded
+ES guided round 4: loaded
+ES guided round 5: loaded
+ES guided round 6: loaded
+ES guided round 7: loaded
+ES guided round 8: loaded
+ES guided round 9: loaded
+ES guided round 10: loaded
+
+round                  0           1           2           3           4   \
+evals          10000.0000  12000.0000  14000.0000  16000.0000  18000.0000   
+min_regret         0.9688      0.9531      0.9531      0.9531      0.9531   
+parse_rate            NaN      0.7409      0.7309      0.7108      0.6898   
+cand_feasible         NaN      0.4299      0.4408      0.4352      0.4551   
+displacement          NaN         NaN      2.3762      2.1436      2.0656   
+cos_iso               NaN         NaN      0.0087      0.0071      0.0081   
+cos_guided            NaN         NaN      0.0081      0.0127      0.0144   
+frac                  NaN         NaN      0.0000      0.0243      0.0301   
+
+round                  5           6           7           8           9   \
+evals          20000.0000  22000.0000  24000.0000  26000.0000  28000.0000   
+min_regret         0.9375      0.9375      0.9375      0.9375      0.9375   
+parse_rate         0.6508      0.6219      0.5910      0.5826      0.6150   
+cand_feasible      0.4594      0.4683      0.4376      0.4574      0.4511   
+displacement       2.0295      2.0641      2.0641      1.7538      2.0983   
+cos_iso            0.0070      0.0053      0.0062      0.0081      0.0064   
+cos_guided         0.0071      0.0143      0.0075      0.0172      0.0064   
+frac               0.0158      0.0323      0.0172      0.0435      0.0150   
+
+round                  10  
+evals          30000.0000  
+min_regret         0.9375  
+parse_rate         0.6261  
+cand_feasible      0.4480  
+displacement       1.9783  
+cos_iso            0.0066  
+cos_guided         0.0115  
+frac               0.0259  
+Ending Cell 14-----------------------------------------
+Executing Cell 15--------------------------------------
+Ending Cell 15-----------------------------------------
+Executing Cell 16--------------------------------------
+<Figure size 1540x462 with 2 Axes>
+round-10 proposals of each final policy:
+
+                             regret_30K  best_f  mass_047   floor  feasible  \
+SFT (nb4)                        0.7891  0.2109    0.1859  0.1532    0.8255   
+SFT seed 2 (nb8)                 0.8594  0.1406    0.4364  0.0979    0.8170   
+ES isotropic (nb5)               0.9062  0.0938    0.0143  0.3248    0.8035   
+ES learned sigma (nb6)           0.9375  0.0625    0.0031  0.3978    0.8020   
+ES sigma 3e-4 + ranks (nb7)      0.9375  0.0625    0.0320  0.2448    0.7965   
+ES tuned (nb8)                   0.9375  0.0625    0.0013  0.3833    0.7970   
+ES guided (nb8)                  0.9375  0.0312    0.0000  0.4039    0.8035   
+
+                             parse_rate  cand_feasible  avg_edit  
+SFT (nb4)                        0.9717         0.8217    0.1667  
+SFT seed 2 (nb8)                 0.9748         0.8250    0.1666  
+ES isotropic (nb5)               0.8801         0.5339    0.2320  
+ES learned sigma (nb6)           0.6995         0.4975    0.2501  
+ES sigma 3e-4 + ranks (nb7)      0.6936         0.4807    0.2490  
+ES tuned (nb8)                   0.7042         0.4604    0.2751  
+ES guided (nb8)                  0.6261         0.4480    0.3009  
+
+tuning (section 1):
+
+     sigma      lr optimizer control  seed  F_test  parse  displacement  \
+2   0.0001  0.0003      adam    none     0 -0.1152  0.980        1.9757   
+5   0.0003  0.0003      adam    none     0 -0.1154  0.975        1.9956   
+8   0.0010  0.0003      adam    none     0 -0.1154  0.970        1.8912   
+21  0.0001  0.0003      adam   trust     0 -0.1156  0.965        1.5188   
+20  0.0001  0.0003      adam  accept     0 -0.1160  0.985        1.0850   
+23  0.0010  0.0003      adam    none     1 -0.1162  0.975        1.9092   
+22  0.0001  0.0003      adam    none     1 -0.1165  0.965        2.0232   
+4   0.0003  0.0001      adam    none     0 -0.1165  0.970        0.6380   
+1   0.0001  0.0001      adam    none     0 -0.1166  0.975        0.6416   
+13  0.0000  0.0001      adam    none     0 -0.1168  0.970        0.6495   
+19  0.0001  0.0003      adam    best     0 -0.1168  0.980        1.1686   
+16  0.0001  0.0003       sgd    none     0 -0.1170  0.970        0.5243   
+
+    rejected  
+2          0  
+5          0  
+8          0  
+21         0  
+20        67  
+23         0  
+22         0  
+4          0  
+1          0  
+13         0  
+19         0  
+16         0  
+
+estimator study (section 2), N = 32:
+
+               variant                theta  alpha   k   cosine   cos_se  \
+0               adam_m      warm_adam_m_k16    0.5  16  0.00886  0.00022   
+1               adam_m       warm_adam_m_k4    0.5   4  0.00676  0.00022   
+2               adam_m      warm_adam_m_k64    0.5  64  0.00882  0.00023   
+3          exact guide               theta1    0.1   1 -0.78406  0.17555   
+4          exact guide               theta1    0.3   1 -0.12070  0.28450   
+5          exact guide               theta1    0.5   1  0.25460  0.17657   
+6          exact guide               theta1    0.7   1  0.88393  0.03218   
+7          exact guide               theta1    0.9   1  0.86915  0.00759   
+8          exact guide               theta1    1.0   1  0.00836  0.00045   
+9            isotropic               theta1    1.0   0  0.00796  0.00039   
+10           isotropic      warm_adam_m_k16    1.0  16  0.00784  0.00023   
+11           isotropic       warm_adam_m_k4    1.0   4  0.00771  0.00046   
+12           isotropic      warm_adam_m_k64    1.0  64  0.00773  0.00029   
+13           isotropic  warm_past_grads_k16    1.0  16  0.00764  0.00048   
+14           isotropic   warm_past_grads_k4    1.0   4  0.00802  0.00032   
+15           isotropic  warm_past_grads_k64    1.0  64  0.00766  0.00042   
+16          past_grads  warm_past_grads_k16    0.5  16  0.00798  0.00034   
+17          past_grads   warm_past_grads_k4    0.5   4  0.00785  0.00022   
+18          past_grads  warm_past_grads_k64    0.5  64  0.00865  0.00023   
+19        random guide               theta1    0.1  16  0.00648  0.00015   
+20        random guide               theta1    0.3  16  0.00705  0.00017   
+21        random guide               theta1    0.5  16  0.00774  0.00027   
+22        random guide               theta1    0.7  16  0.00823  0.00035   
+23        random guide               theta1    0.9  16  0.00840  0.00042   
+24        random guide               theta1    1.0  16  0.00836  0.00045   
+25  weight-scale sigma               theta1    1.0   0  0.00587  0.00080   
+
+       gain     frac   n  
+0   0.00116  0.01005  30  
+1   0.00144  0.00636  10  
+2   0.00111  0.01338  30  
+3  -0.60561  1.00000  10  
+4  -0.47974  1.00000  10  
+5  -0.44572  1.00000  20  
+6  -0.48377  1.00000  10  
+7  -0.44181  1.00000  10  
+8   0.00207  1.00000  10  
+9   0.00204      NaN  10  
+10  0.00130      NaN  30  
+11  0.00166      NaN  10  
+12  0.00141      NaN  10  
+13  0.00120      NaN  10  
+14  0.00130      NaN  10  
+15  0.00114      NaN  10  
+16  0.00067  0.00986  10  
+17  0.00042  0.00755  10  
+18  0.00081  0.01487  30  
+19  0.00174  0.00792  10  
+20  0.00184  0.00792  10  
+21  0.00198  0.00792  10  
+22  0.00202  0.00792  10  
+23  0.00207  0.00792  10  
+24  0.00207  0.00792  10  
+25  0.00146      NaN  10  
+
+equal compute (section 3):
+
+               F_test  parse  displacement  cos_mean  frac_last
+key                                                            
+isotropic     -0.1175  0.985        2.0336    0.0079        NaN
+weight_scale  -0.1180  0.965        2.0077    0.0056        NaN
+guided_past   -0.1184  0.985        1.6605    0.0078     0.0097
+guided_adam_m -0.1188  0.980        1.6177    0.0093     0.0180
+guided_random -0.1162  0.980        1.4483    0.0063     0.0051
+guided_exact  -0.1144  0.985        1.2356    0.2852     0.3509
+Ending Cell 16-----------------------------------------
+Executing Cell 17--------------------------------------
+Ending Cell 17-----------------------------------------

@@ -1,1 +1,1 @@
-{"guide": "adam_m", "k": 64, "alpha": 0.5}
+{"guide": "past_grads", "k": 64, "alpha": 0.5}
