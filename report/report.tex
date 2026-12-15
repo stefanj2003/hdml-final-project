@@ -1,0 +1,334 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{microtype}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{url}
+
+\graphicspath{{images/}}
+\captionsetup{font=small,labelfont=bf}
+
+\newcommand{\Fsig}{F_\sigma}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\title{Replacing the training step of LLOME by Gaussian-smoothing blackbox optimisation:\\
+a re-test on Ehrlich functions with a small language model}
+
+\author{Stefan Jelenkovic \\
+UNI: \texttt{[UNI]} \\[4pt]
+IEOR E6617: Machine Learning \& High-Dimensional Data Mining \\
+Instructor: Krzysztof Choromanski \\
+Columbia University, Fall 2026}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+LLOME \citep{chen2024llome} optimises constrained discrete sequences by alternating two steps: a language model proposes edits of the best sequences found so far, and the model is then re-trained by gradient descent on the newly labelled data. We re-test this framework at reduced scale (Pythia-70M with LoRA, one Ehrlich test function, the paper's loop and oracle budget) and replace the gradient-based training step by blackbox optimisation: gradient ascent on the Gaussian smoothing $\Fsig(\theta) = \E_g F(\theta + \sigma g)$ of the training objective, with the gradient $\nabla \Fsig(\theta) = \sigma^{-1}\E[F(\theta+\sigma g)\, g]$ estimated by Monte Carlo over the $d = 393{,}216$ LoRA weights. We then propose and test two variants in which the sampling distribution is learned alongside $\theta$: a diagonal covariance adapted by a natural-evolution rule, and a Guided-ES covariance that concentrates half the sampling mass in a subspace spanned by recent gradient estimates. The blackbox step works as an optimiser (it raises the objective in every round and a shuffled-value control confirms the signal) and the resulting loop still beats the genetic algorithm at equal oracle budget (regret $0.91$--$0.94$ against $0.97$ at 30K evaluations), but it loses most of what the gradient step gains ($0.79$--$0.86$). Both learned distributions improve the gradient estimate by a measurable 5--30\% in alignment and change the outcome by nothing. The reason is quantitative and we measure it directly: with $N$ perturbations in $d$ dimensions the estimate's cosine with the true gradient is $\sqrt{N/d} \approx 0.009$, so each step is 99\% noise, an adaptive optimiser turns that noise into a full-length random walk, and a distribution learned from such estimates has almost nothing to learn from. An exact-gradient ``ceiling'' experiment shows that a 35-fold better direction at the same step size would still gain little, because the step size tuned for noise is too large for signal. We argue that the small model is the best case for the blackbox method, not the worst, and state what would be needed for it to compete.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Designing a sequence that satisfies hard constraints and maximises an expensive objective is the common form of many problems in biology and chemistry. \citet{chen2024llome} proposed LLOME (\emph{Language Model Optimisation with Margin Expectation}), in which a language model acts as a sequence editor: given a sequence, it proposes a nearby sequence that should score higher. The model is trained on pairs of labelled sequences, used to propose candidates without touching the objective (the inner loop), and re-trained on the candidates that the expensive oracle then scores (the outer loop). The authors evaluate on \emph{Ehrlich functions} \citep{stanton2024ehrlich}, closed-form test functions with a feasibility constraint and spaced motifs that mimic the structure of biophysical landscapes, and show that LLOME with supervised fine-tuning (SFT) or their margin-based objective (MargE) beats a genetic algorithm at equal oracle budget.
+
+The course handout \citep{handout2026} asks for four things: to re-test this framework; to carry out the training inside the loop by \emph{blackbox optimisation}, namely gradient ascent on the Gaussian smoothing
+\begin{equation}
+\Fsig(\theta) = \E_{g \sim \mathcal N(0, I_d)}\, F(\theta + \sigma g), \qquad
+\nabla \Fsig(\theta) = \frac{1}{\sigma}\, \E_{g \sim \mathcal N(0, I_d)}\big[F(\theta + \sigma g)\, g\big],
+\label{eq:smoothing}
+\end{equation}
+with the gradient estimated by Monte Carlo rather than computed; to propose an improved variant in which the sampling distribution $\mathcal N(0, I_d)$ is itself learned; and to run experiments on small language models and the synthetic functions of the paper. This report does all four at a scale set by one GPU and two days, and concentrates on understanding what it finds. Our contributions are:
+
+\begin{enumerate}
+\item \textbf{A from-scratch re-test at reduced scale.} Ehrlich functions, the genetic algorithm and the whole LLOME loop are re-implemented and checked against the authors' code. LLOME-SFT with Pythia-70M and LoRA ($d = 393{,}216$ trainable weights), run with the paper's loop settings and budget, reaches a minimum regret of $0.79$--$0.86$ at 30K oracle calls against $0.97$ for the genetic algorithm, reproducing the paper's qualitative result with a model forty times smaller (Section~\ref{sec:retest}).
+\item \textbf{The blackbox training step.} The SFT step of rounds 2--10 is replaced by Eq.~\eqref{eq:smoothing} on the same objective and the same parameter vector, with the oracle budget untouched. We show which function the smoothing has to be applied to and why the literal alternative (the oracle itself) cannot be afforded (Section~\ref{sec:method}). The loop still beats the genetic algorithm (regret $0.91$) but loses most of SFT's gain (Section~\ref{sec:esloop}).
+\item \textbf{Two learned sampling distributions.} A diagonal covariance adapted by the natural-evolution-strategies rule \citep{wierstra2014nes} at three granularities, and a Guided-ES covariance \citep{maheswaranathan2019guidedes} whose subspace is learned from the run's own gradient estimates, each with the controls that make a negative result interpretable: a random-subspace control and an exact-gradient ceiling (Section~\ref{sec:learned}).
+\item \textbf{A quantitative account of why it fails.} Across about 500 estimator evaluations and seven full loops we measure the alignment of the Monte Carlo gradient with the exact one, the drift it induces, what a learned distribution can extract from 64 function values per step, and what a perfect direction would buy at the same step size. The discussion (Section~\ref{sec:discussion}) turns these into a statement of when the handout's method can and cannot replace gradient training.
+\end{enumerate}
+
+The code, eight notebooks and all results are in a private repository\footnote{\url{https://github.com/stefanj2003/hdml-final-project}}; Appendix~\ref{app:notebooks} maps each section to its notebook.
+
+\section{Background}
+\label{sec:background}
+
+\subsection{Ehrlich functions}
+An Ehrlich function \citep{stanton2024ehrlich} is defined on sequences $x \in \mathcal V^L$ over a vocabulary of $v$ states. A transition matrix $A$ with banded zero entries defines a discrete Markov process; $x$ is \emph{feasible} if every transition $x_t \to x_{t+1}$ has $A_{x_t x_{t+1}} > 0$. There are $c$ spaced motifs, each a list of $k$ states $m^{(i)}$ with offsets $s^{(i)}$, and the objective is
+\begin{equation}
+f(x) = \prod_{i=1}^{c} h_q\big(x, m^{(i)}, s^{(i)}\big), \qquad
+h_q(x, m, s) = \max_{l} \Big\lfloor \sum_{j=1}^{k} \mathbb 1[x_{l+s_j} = m_j] \Big/ (k/q) \Big\rfloor \Big/ q
+\end{equation}
+for feasible $x$ and $-\infty$ otherwise. The optimum is $f = 1$ and \emph{regret} is $1 - f$. With the paper's main setting, $L = v = 32$, $c = k = q = 4$, $f$ takes values on a grid of multiples of $1/256$; a random feasible sequence scores between $1/256$ and $1/64$ (one element of each motif in place by chance), and gains arrive multiplicatively, which makes the landscape flat until several motifs are nearly complete. All numbers below are on one instance of this function (seed 0).
+
+\subsection{LLOME}
+The loop \citep[Alg.~1]{chen2024llome} starts from $n_0 = 10$ rounds of a genetic algorithm (10{,}000 oracle calls) and then repeats $T = 10$ times: (i) \emph{DatasetFormatting} builds PropEn-style pairs \citep{tagasovska2024propen} $(x_i, x_j)$ with $f(x_j) > f(x_i)$ among the $k_n = 30$ nearest neighbours within fractional Hamming distance $\Delta_x = 0.25$; (ii) \emph{Train} updates the policy $\pi_\theta(y \mid x)$ on these pairs; (iii) \emph{IterativeRefinement}, the inner loop, takes the $n_s = 200$ best sequences, applies $n_i = 10$ rounds of edits by greedy decoding and by sampling $n_o = 10$ outputs at six temperatures, keeping the most likely output, without any oracle call; (iv) \emph{Filter} keeps at most $k = 2000$ candidates, limiting the share of infeasible ones; (v) the oracle scores them. The budget is therefore 2000 calls per round and 30{,}000 in total, and the first 10{,}000 are the genetic-algorithm seeds. The paper trains Pythia-2.8B with SFT in round 1 and MargE afterwards; we use SFT throughout, which the paper also reports and which is the objective our blackbox step must match.
+
+\subsection{Gaussian smoothing and its Monte Carlo gradient}
+Equation~\eqref{eq:smoothing} follows from differentiating the Gaussian density \citep{nesterov2017randomgradientfree}. With $N$ antithetic pairs $\pm g_i$ the estimator we use is
+\begin{equation}
+\widehat{\nabla \Fsig}(\theta) = \frac{1}{2N\sigma} \sum_{i=1}^{N} \big(F(\theta + \sigma g_i) - F(\theta - \sigma g_i)\big)\, g_i,
+\label{eq:estimator}
+\end{equation}
+which is unbiased for $\nabla \Fsig$, needs $2N$ evaluations of $F$ and no derivative, and is the evolution-strategies (ES) estimator of \citet{salimans2017es}; orthogonalising the directions \citep{choromanski2018structured} and replacing the $F$ values by centred ranks are the standard variance reductions. One fact governs everything that follows. For $\theta \in \R^d$ and $N \ll d$, the estimate is a sum of $N$ random directions weighted by their directional derivatives, so its expected cosine with $\nabla F$ is of order $\sqrt{N/d}$ \citep{duchi2015zeroorder}: with $N = 32$ and $d = 393{,}216$ this is $0.009$. We measure this law directly in Section~\ref{sec:estimator}.
+
+\subsection{Learning the sampling distribution}
+For a general Gaussian $\varepsilon \sim \mathcal N(0, \Sigma)$ the same calculation gives $\nabla_\theta \E F(\theta + \varepsilon) = \E[F(\theta+\varepsilon)\, \Sigma^{-1}\varepsilon]$, and $\Sigma$ can be adapted from the same samples: natural evolution strategies \citep{wierstra2014nes} and CMA-ES \citep{hansen2001cmaes} do this with a full or diagonal covariance, Guided ES \citep{maheswaranathan2019guidedes} with $\Sigma = \alpha I + (1-\alpha)\frac{d}{k} U U^\top$ for an orthonormal $U \in \R^{d \times k}$ spanning the last $k$ gradient estimates, and ASEBO \citep{choromanski2019asebo} with an active subspace from the principal components of recent estimates. The common premise is that the gradient has low-dimensional structure that a short history of estimates reveals; Section~\ref{sec:learned} tests exactly that premise.
+
+\section{Method: the blackbox training step}
+\label{sec:method}
+
+\paragraph{What is $\theta$.} The policy is Pythia-70M \citep{biderman2023pythia} with LoRA adapters of rank 8 on every linear layer \citep{hu2022lora}; $\theta$ is the flat vector of the 48 adapter tensors, $d = 393{,}216$. After the first SFT round the $A$ matrices have entries of root-mean-square $0.02$ and the $B$ matrices $0.0025$, a tenfold difference in scale that any isotropic perturbation ignores.
+
+\paragraph{What is $F$.} The handout says ``conduct the inner loop of LLOME by leveraging blackbox optimisation''. The inner loop of LLOME proper (iterative refinement) contains no optimisation over $\theta$, so the step to replace is \emph{Train}, and the question is which function of $\theta$ the smoothing is applied to. Two readings are possible. The literal one takes the oracle itself: $F(\theta) = \E_{y \sim \pi_\theta} f(y)$, estimated by scoring the policy's proposals. We ran it (Section~\ref{sec:ablations}): eight ES steps with $N = 8$ pairs on 16 parent sequences raised the oracle objective monotonically from $0.019$ to $0.023$, and cost 2018 oracle calls, one full round's budget, before proposing anything; charged honestly, the method would spend half the 30K budget on training. The reading we adopt is the one the paper's own Train step uses: an \emph{offline} objective on the already-labelled PropEn pairs,
+\begin{equation}
+F(\theta) = \frac{\sum_i w_i\, |y_i|^{-1} \log \pi_\theta(y_i \mid x_i)}{\sum_i w_i},
+\label{eq:objective}
+\end{equation}
+the per-token log-likelihood of the improving edit, averaged over a minibatch of pairs; $w_i = 1$ gives the SFT objective and $w_i = r(x_i, y_i)$ the reward-weighted one, the paper's RL signal. Evaluating $F$ costs one forward pass per pair and no oracle call, so the oracle budget is identical to the paper's by construction. Each ES step draws a fresh minibatch of pairs and evaluates Eq.~\eqref{eq:objective} at $2N$ perturbed parameter vectors, and the resulting estimate is fed to Adam \citep{kingma2015adam} on the flat vector $\theta$; round 1 is the SFT round of the baseline (a warm start that Section~\ref{sec:ablations} shows is necessary), and rounds 2--10 use 200 ES steps of $N = 32$ pairs each.
+
+\paragraph{Variant A: learned scales.} $\Sigma = \mathrm{diag}(\sigma_1^2, \dots, \sigma_d^2)$, with $\log \sigma_j$ updated by the natural-gradient rule $\partial_{\log\sigma_j} \E F = \E[F\,(g_j^2 - 1)]$ from the same $2N$ function values that drive the $\theta$ step, using centred ranks and Adam, at three granularities: one $\sigma$ (global), one per LoRA tensor (48 values), one per coordinate.
+
+\paragraph{Variant B: learned directions.} Guided ES with $\varepsilon = \sigma\big(\sqrt{\alpha}\, g + \sqrt{(1-\alpha)d/k}\; U z\big)$, $g \sim \mathcal N(0, I_d)$, $z \sim \mathcal N(0, I_k)$, so that $\E\norm{\varepsilon}^2 = \sigma^2 d$ as in the isotropic case, and estimator $\frac{1}{2N\sigma^2}\sum_i (F^+_i - F^-_i)\,\varepsilon_i$, which estimates $\Sigma \nabla F$ for $\Sigma = \alpha I + (1-\alpha)\frac{d}{k} U U^\top$. $U$ is the orthonormal basis of the last $k$ gradient estimates (\emph{past gradients}), or of Adam's first-moment vector together with them (\emph{Adam moment}). Two diagnostics come with it: a \emph{random} fixed $U$, which must behave like the isotropic estimator if the implementation is unbiased, and the \emph{exact} minibatch gradient as the single guide direction, computed by backprop, which is not a candidate method but the ceiling that says what a perfect guide would buy. The quantity $\norm{U^\top \nabla F} / \norm{\nabla F}$, the share of the true gradient inside the subspace, is $\sqrt{k/d}$ for a random subspace and is what a useful guide must raise. Both variants were unit-tested on a quadratic toy problem before touching the model (the isotropic case is bitwise identical to the base estimator; the exact guide lifts the toy cosine from $0.19$ to $0.96$).
+
+\section{Experimental setup}
+\label{sec:setup}
+
+Everything runs on one Ehrlich instance ($L = v = 32$, $c = k = q = 4$, seed 0) with the paper's loop constants ($n_0 = 10$, $k = 2000$, $T = 10$, $k_n = 30$, $\Delta_x = 0.25$, $n_s = 200$, $n_i = 10$, $n_o = 10$, temperatures $0.6$--$1.6$, at most 50{,}000 pairs per round) and the paper's genetic algorithm (1000 particles, survival quantile $0.1$, mutation $0.005$, recombination $0.0882$). The policy is Pythia-70M with LoRA; SFT runs one epoch of Adam (learning rate $10^{-4}$, batch 32) per round. Every blackbox loop starts from the baseline's round-1 policy $\theta_1$ and labelled set $S_1$, so that differences are due to the Train step alone, and every loop spends exactly 2000 oracle calls per round. Training-step hyperparameters ($\sigma$, learning rate, optimiser) were chosen on held-out pairs at $\theta_1$, never on the oracle. Besides the minimum regret we report the metrics of the paper's Fig.~3 (share of unique and of feasible proposals), the parse rate of the policy's generations, and three quantities specific to our question: the cosine of the gradient estimate with the exact gradient, the held-out objective during training, and the displacement $\norm{\theta_r - \theta_{r-1}}$ per round. Equal-compute comparisons count forward passes, with a backward pass counted as two. All runs used one NVIDIA L40S (48 GB); the complete set of experiments took about 17 GPU-hours.
+
+\paragraph{Scale relative to the paper.} The paper uses Pythia-2.8B with full fine-tuning, several Ehrlich instances and several seeds; we use a model forty times smaller, one instance, and one seed for most loops, with a second seed for the baseline and for the round-10 proposals of each loop (Section~\ref{sec:ablations}). The handout asks for small models, and Section~\ref{sec:discussion} argues that this choice favours the blackbox method rather than the reverse.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{The re-test: genetic algorithm and LLOME-SFT}
+\label{sec:retest}
+
+Our Ehrlich implementation agrees with the authors' package on thousands of sequences, feasible and infeasible, and reproduces every property claimed in the paper's appendix (ergodic transition matrix, feasible optimum, feasible initial sequence). The genetic algorithm reproduces the paper's Fig.~2--3: minimum regret stays at $0.94$--$0.97$ over 30K evaluations across five seeds, 10--15\% of proposals are unique and about 60\% of the unique ones feasible, and our implementation and the authors' \texttt{DiscreteEvolution} coincide on the same instance. The plateau has a mechanical cause: ties in $f$ put the survival threshold on the modal score, so about 93\% of the population survives each round and there is almost no selection pressure. The seed set LLOME learns from is correspondingly poor: a few thousand unique sequences, 92\% of them at the first partial-credit level $f = 1/64$, and PropEn pairs whose improvements are almost all a single level.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{nb4_comparison}
+\caption{LLOME-SFT with Pythia-70M against the genetic algorithm on the same instance and budget (the first 10{,}000 evaluations of every curve are the genetic-algorithm seeds). Left: minimum regret. Middle and right: share of unique proposals and of feasible ones among the unique, per round, the metrics of the paper's Fig.~3.}
+\label{fig:sft}
+\end{figure}
+
+LLOME-SFT at reduced scale (Fig.~\ref{fig:sft}) reproduces the paper's picture. The minimum regret falls from $0.969$ (seeds) to $0.953$ after round 1, $0.906$ after round 5, $0.859$ after round 8 and $0.789$ after round 10, against $0.97$ for the genetic algorithm at the same 30K evaluations; a second seed of the whole loop ends at $0.859$. Every round's 2000 proposals are 100\% unique and 78--83\% feasible, the parse rate of the policy's generations rises from 74\% to 97\%, and the score distribution of the proposals shifts upward round after round (the share of feasible proposals at $f \ge 3/64$ grows from zero in round 1 to 19\% in round 10). The paper reports about $0.25$ for SFT with Pythia-2.8B and $0$ for MargE at the same budget; the 70M model learns the same thing far more slowly, and its training loss plateaus at $0.115$ per token from round 2 on, so the quality of the pairs rather than the optimiser limits it. The round-1 policy $\theta_1$ and labelled set $S_1$ of this run are the starting point of every blackbox loop below.
+
+\subsection{The estimator}
+\label{sec:estimator}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{nb8_estimator_study}
+\caption{The Monte Carlo gradient against the exact gradient at $\theta_1$ and after 30 warm steps (ten repetitions per point, mean $\pm$ standard error). Left: Guided ES with the exact minibatch gradient as guide, and with a random fixed 16-dimensional subspace, as a function of the mixing weight $\alpha$ ($\alpha = 1$ is isotropic). Second: cosine against the number of antithetic pairs $N$ for the isotropic estimator, the exact guide, and the best learned guide, with the $\sqrt{N/d}$ law dashed. Third: cosine against $\sigma$. Right: share of the exact gradient held by the learned subspaces against a random subspace of the same dimension $k$.}
+\label{fig:estimator}
+\end{figure}
+
+Before any loop we measured what Eq.~\eqref{eq:estimator} delivers, in about 500 evaluations against the exact gradient of the same minibatch (Fig.~\ref{fig:estimator} and Appendix Fig.~\ref{fig:nb6study}). The cosine between the estimate and $\nabla F$ is $0.0080 \pm 0.0004$ at $N = 32$ and follows $\sqrt{N/d}$ from $N = 8$ to $N = 128$, at $\theta_1$ and at later $\theta$ alike. Orthogonalising the directions changes nothing to four decimals: in $d = 393{,}216$ dimensions 32 Gaussian vectors are already orthogonal. Forward differences with a baseline lose about half the alignment; centred ranks gain 30--40\%. The cosine falls monotonically with $\sigma$ ($0.0067$ at $10^{-4}$, $0.0039$ at $10^{-3}$, zero at $3 \times 10^{-2}$) and is unaffected by GPU numerics ($F$ is bit-for-bit deterministic). The estimate was an ascent direction in 59 of 60 runs, so it carries signal; one Adam step at learning rate $3 \times 10^{-4}$ raises the held-out objective by $0.0009 \pm 0.0004$ at $N = 32$ and $0.0018 \pm 0.0003$ at $N = 128$, so doubling the samples per step buys less than doubling the steps, and the loops use many cheap steps. The one-line summary, which the rest of the report keeps returning to, is that \emph{each step carries about 1\% of the gradient's direction, exactly as the dimension count predicts}.
+
+\subsection{Blackbox training against backprop at equal compute}
+\label{sec:equal}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{nb5_es_vs_backprop}
+\caption{From $\theta_1$, the held-out objective of Eq.~\eqref{eq:objective} against the number of sequences pushed through the model, for the ES step at six $(\sigma, \text{lr})$ settings and for exact-gradient Adam (one backward pass counted as two forward passes).}
+\label{fig:equal}
+\end{figure}
+
+Figure~\ref{fig:equal} compares the two Train steps from the same $\theta_1$ with the same number of forward-equivalents. At its best setting ($\sigma = 10^{-3}$, learning rate $3 \times 10^{-4}$) the ES step raises the held-out objective from $-0.135$ to $-0.132$ in 50 steps; exact-gradient Adam reaches $-0.100$ with the same compute. Larger $\sigma$ or larger steps are worse, not better: $\sigma = 10^{-2}$ takes the objective to $-0.256$, a policy that has partly forgotten the output format. A later grid of 27 runs below this boundary (Appendix Fig.~\ref{fig:tuning}) confirms that the step size was right the first time: learning rate $3 \times 10^{-4}$ wins at every $\sigma$, $\sigma$ is irrelevant between $3 \times 10^{-5}$ and $10^{-3}$ (held-out objective $-0.1152$ to $-0.1154$ against $-0.1278$ at $\theta_1$, with a seed spread of $0.0013$), the held-out curve stops rising after about 50 steps, and three standard safeguards against drift (best-of-trajectory, accept-or-undo on a held-out batch, a trust region of the baseline's own per-round displacement) all land within the spread. The accept-or-undo run is the informative one: it rejected 67 of its 100 steps, so two thirds of ES steps lower the held-out objective, and keeping only the others still gains nothing because the gain is concentrated in the first 30 steps.
+
+\subsection{Blackbox training in the loop}
+\label{sec:esloop}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{nb8_all_methods}
+\caption{Every loop at equal oracle budget. Left: minimum regret against test-function evaluations for the genetic algorithm, LLOME-SFT (two seeds, shaded band) and the five blackbox loops: isotropic smoothing, learned diagonal $\Sigma$, small $\sigma$ with rank shaping, the tuned isotropic step, and Guided ES. Right: how far each Train step moved $\theta$ per round.}
+\label{fig:allmethods}
+\end{figure}
+
+Figure~\ref{fig:allmethods} and Table~\ref{tab:final} give the outcome. With the Train step done by isotropic Gaussian smoothing, LLOME still beats the genetic algorithm at equal oracle budget, regret $0.906$ against $0.969$, but it loses most of what SFT gained: the curve moves $0.953 \to 0.938$ (round 4) $\to 0.906$ (round 5) and then stays flat for five rounds while SFT keeps improving. Proposals remain 100\% unique and about 80\% feasible, so the LLM machinery works; the policy itself does not improve. Among feasible round-10 proposals, 1.4\% score $f \ge 3/64$ under ES against 18.6\% under SFT, and 33\% are still at the floor $f = 1/64$. Inside each round the smoothed objective moves by a few thousandths per 12{,}800 evaluations, within minibatch noise, and the reported gradient norm is 50--100 while the exact gradient has norm $2.3$: the estimate is dominated by its own variance. The policy nonetheless does not stay put. The parse rate falls from 93\% to 88\%, candidate feasibility stays at 51--55\% where SFT climbed to 82\%, and the per-round displacement $\norm{\theta_r - \theta_{r-1}}$ is $2.7$ against $1.5$ for SFT (Fig.~\ref{fig:allmethods}, right): the Train step walks further than backprop for a fraction of the gain. Section~\ref{sec:discussion} explains why.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Round-10 proposals of each final policy and the minimum regret at 30K oracle calls. ``Mass $\ge 3/64$'' is the share of feasible proposals scoring at least $3/64$; ``floor'' the share at $1/64$, where 92\% of the genetic-algorithm seeds sit. SFT seed 1 is the run of Fig.~\ref{fig:sft}.}
+\label{tab:final}
+\begin{tabular}{lccccccc}
+\toprule
+Train step & regret & best $f$ & feasible & mass $\ge 3/64$ & floor & parse rate & feasible cand. \\
+\midrule
+SFT, seed 1                     & 0.789 & 0.211 & 0.83 & 0.19 & 0.15 & 0.97 & 0.82 \\
+SFT, seed 2                     & 0.859 & 0.141 & 0.82 & 0.44 & 0.10 & 0.97 & 0.83 \\
+ES isotropic                    & 0.906 & 0.094 & 0.80 & 0.014 & 0.32 & 0.88 & 0.53 \\
+ES learned diagonal $\Sigma$    & 0.938 & 0.062 & 0.80 & 0.003 & 0.40 & 0.70 & 0.50 \\
+ES $\sigma = 3\times10^{-4}$, ranks & 0.938 & 0.062 & 0.80 & 0.032 & 0.24 & 0.69 & 0.48 \\
+ES tuned ($\sigma = 10^{-4}$)   & 0.938 & 0.062 & 0.80 & 0.001 & 0.38 & 0.70 & 0.46 \\
+ES guided (past gradients)      & 0.938 & 0.031 & 0.80 & 0.000 & 0.40 & 0.63 & 0.45 \\
+Genetic algorithm               & 0.969 & --    & --   & --    & --   & --   & --   \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Learned sampling distributions}
+\label{sec:learned}
+
+\paragraph{Learned scales.} At equal compute from $\theta_1$ the four granularities of the diagonal $\Sigma$ reach the same held-out objective to four decimals ($-0.1281$ isotropic, $-0.1277$ global, $-0.1280$ per tensor, $-0.1280$ per coordinate), and the full loop ends at regret $0.938$, one score level below the isotropic run. The learned $\sigma$ did do something measurable: re-estimating the gradient at the start of every round with the isotropic and the learned $\sigma$, the learned one had the higher cosine in all eight rounds (for instance $0.0100$ against $0.0082$ at $\theta_2$; sign test $p \approx 0.004$). It did not learn anything about the model, though. After 100 steps the per-tensor $\log_{10}\sigma$ had spread by $0.09$ and showed no $A$/$B$ structure although the $A$ matrices are ten times larger than $B$; after nine rounds the spread was $0.34$, still without structure (Appendix Fig.~\ref{fig:sigmaheat}); per-coordinate $\sigma$ never left its starting value. The arithmetic says why. The $\sigma$-signal for a group $G$ of coordinates is $\sum_{j \in G}(g_{ij}^2 - 1)$, a $\chi^2$ fluctuation of the perturbation's squared norm inside $G$, of relative size $\sqrt{2/|G|}$: $1.6\%$ for a LoRA tensor of 8K coordinates and $0.2\%$ for the whole vector. The rule asks whether directions that happen to perturb $G$ 1.6\% harder score higher, but the spread of $F$ across directions is dominated by where each direction points, not by these norm fluctuations, and Adam on $\log\sigma$ turns the remaining noise into a random walk. A frozen per-tensor $\Sigma$ proportional to each tensor's scale, the ``obvious'' fix, is worse than isotropic (cosine $0.0059$ against $0.0080$), closing the question from the other side.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{nb8_compare}
+\caption{Six sampling distributions from $\theta_1$ at equal compute (100 steps $\times$ 64 evaluations, the same minibatches, the tuned step). Left: held-out objective. Middle: cosine of each arm's own estimator with the exact gradient every 20 steps. Right: share of the exact gradient inside the guide subspace, against the random-subspace value $\sqrt{k/d}$. The exact-gradient guide uses backprop at every step and is the ceiling, not a candidate.}
+\label{fig:compare}
+\end{figure}
+
+\paragraph{Learned directions.} Guided ES with $k = 64$ past gradient estimates and $\alpha = 0.5$ was selected by cosine in the estimator study (Fig.~\ref{fig:estimator}); its subspace holds 1.3--1.5\% of the current gradient against 1.28\% for a random 64-dimensional subspace, and the Adam-moment guide with $k = 16$ holds 1.0\% against 0.64\%. In the estimator this is a 5--15\% higher cosine, one to three standard errors. Figure~\ref{fig:compare} runs the candidates for 100 steps: isotropic $-0.1175$, weight-scale $-0.1180$, guided past-gradients $-0.1184$, guided Adam-moment $-0.1188$, and the random-subspace control $-0.1162$, all within the seed spread of $0.0013$. The two diagnostics behave as they should and make the null result meaningful: the random guide sits on the isotropic line at every $\alpha$ (the estimator is unbiased), and the exact guide reaches a cosine of $0.87$ at $\alpha = 0.7$--$0.9$ (the machinery works when the guide is good). In the full loop (Table~\ref{tab:final}) the guided estimator kept its edge in every round, cosine $0.006$--$0.017$ against $0.005$--$0.009$ for the isotropic estimator at the same $\theta$, and the learned subspace held 1.5--4.4\% of the gradient against 1.3\% random; the regret is $0.938$ again, the parse rate is the lowest of any loop, and the only effect of the guide on the trajectory is a shorter walk per round ($1.8$--$2.4$ against $2.6$--$2.8$). The reason is in Section~\ref{sec:estimator}: the history a guide learns from is a sequence of estimates that are themselves 99\% noise, so there is almost no persistent direction in it to find.
+
+\paragraph{The ceiling.} The exact-gradient guide (Fig.~\ref{fig:compare}, dashed) is the most informative arm. Its cosine along the run is $0.29$--$0.46$, 35 times the isotropic value, and it ends only $0.003$ above isotropic on the test batch. Its first Adam step, a coherent move of $\pm$lr on every coordinate along the sign pattern of the true gradient, drops the objective from $-0.145$ to $-0.37$, and the arm spends 40 of its 100 steps recovering; a one-step probe in the estimator study says the same ($-0.44$ for a sign step along $\nabla F$ at learning rate $3 \times 10^{-4}$, against $+0.002$ for a sign step along the isotropic estimate). A step size tuned for a 99\%-noise estimator is far too large for a good one, because a random sign pattern is harmless and a coherent one is not. So a better direction alone does not rescue the method at this step size; a well-guided estimator would need the small steps, and the many of them, of gradient descent.
+
+\subsection{Ablations}
+\label{sec:ablations}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{nb7_arms}
+\caption{Four Train steps from $\theta_1$ at equal compute, followed by one inner loop each: no training, ES on the SFT objective, ES on the reward-weighted objective, and ES with the $F$ values shuffled across perturbations (same step sizes, no signal). Left and middle: the two held-out objectives during the 200 steps. Right: parse rate and feasibility of the candidates the resulting policies propose.}
+\label{fig:arms}
+\end{figure}
+
+\paragraph{Is the signal real?} Figure~\ref{fig:arms} answers the objection that a 1\%-cosine estimator is indistinguishable from a random walk. From $\theta_1$, ES on the SFT objective raises the held-out objective from $-0.135$ to $-0.129$ in 200 steps and ES on the reward-weighted objective from $-0.133$ to $-0.127$, while the shuffled control, the same perturbations with the $F$ values permuted, drives both down to $-0.168$ and cuts the parse rate to 56\% against 72--75\%. The gradient estimate carries signal, and the random walk degrades the policy; the ES step is the sum of the two. The reward-weighted objective changes nothing because on Ehrlich at this stage the reward is nearly flat (median $1/64$, the top 1\% of pairs carry 2\% of the weight), so the paper's RL signal and the SFT objective coincide up to a constant. At the proposal level, after one inner loop the four arms are indistinguishable (best $f$ between $2/64$ and $3/64$), the no-training arm included.
+
+\paragraph{Warm start.} From a zero LoRA, without the SFT round, ES does learn the task format (the objective rises from $-0.884$ to $-0.486$ in one round and $-0.360$ in two, against $-0.096$ for one SFT epoch), but the parse rate after round 1 is 3\%, so the inner loop can only label 980 sequences instead of 2000 and half a round is lost. The warm start is necessary for a fair comparison of Train steps; without it ES is comparing 400 noisy steps against 3000 exact ones.
+
+\paragraph{Seed variance.} Re-running the round-10 inner loop of each final policy with two fresh seeds gives best $f$ of $0.141, 0.141$ for SFT (original $0.211$), $0.094, 0.141$ for isotropic ES and $0.062, 0.062$ for the learned $\Sigma$: one round's best score moves by one or two levels with the seed, and the second full SFT loop ($0.859$ against $0.789$) says the same. The ranking survives because it is carried by distribution metrics that are stable across seeds (share of proposals at $f \ge 3/64$: 19\% / 1.4\% / 0.3\%; parse rate 97\% / 88\% / 70\%; feasible candidates 82\% / 53\% / 50\%), and because the five blackbox loops, five variants that are in effect five seeds, all lie within two levels of each other and all below both SFT seeds.
+
+\paragraph{Cost.} The oracle budget is the same for every method. Over nine rounds SFT pushed $1.24$M forward-equivalents through the model in $7.5$ minutes; each blackbox loop of Sections~\ref{sec:esloop} pushed $7.4$M forward passes in 68 minutes, 5.9 times the compute and 9 times the wall-clock, for a worse policy; the inner loop costs the same $4.4$--$4.8$ minutes per round for every method, and learning $\Sigma$ costs nothing extra. The Guided-ES loop with the checks of Section~\ref{sec:learned} took 17 minutes of training per round against 1.6 for SFT (Appendix Fig.~\ref{fig:accounting}). Blackbox training is not the cheap option here; it is the gradient-free option.
+
+\section{Discussion}
+\label{sec:discussion}
+
+The experiments above are many, and they say one thing. We state it, then draw out what it implies for the handout's method, for learning the sampling distribution, for the choice of model size, and for what would have to change.
+
+\paragraph{One number governs the method.} Every outcome in this report follows from the alignment of the Monte Carlo gradient with the true one, which we measured at $0.008$ for $N = 32$ pairs in $d = 393{,}216$ dimensions, on the $\sqrt{N/d}$ law. The estimate is unbiased, and the shuffled control proves it carries signal, but 99\% of its length is noise. The method does not fail because the estimator is wrong; it fails because it is exactly as good as the dimension count allows, and that is not good enough to replace a gradient at this $d$ with this $N$. Nothing we tried in the estimator itself changes this by more than a constant factor: orthogonal directions are already orthogonal in this dimension, rank shaping and a small $\sigma$ add tens of percent, and more samples per step help as $\sqrt{N}$, which is the law again.
+
+\paragraph{The noise is not harmless: adaptive step sizes turn it into drift.} If the estimate were merely a weak gradient, taking many steps would eventually accumulate the signal, and the loops would be slow but monotone. They are not monotone. Every blackbox loop shows the same signature, which the gradient loop does not: the parse rate and the feasibility of candidates fall from round to round, the objective on each new round's data sinks ($-0.134$ at round 2 to $-0.163$ and $-0.182$ at round 10 for the tuned and guided loops, where SFT holds about $-0.12$), and $\theta$ moves about twice as far per round as under backprop (Fig.~\ref{fig:allmethods}, right) for a fraction of the gain. The mechanism is Adam. It normalises every coordinate's step to about the learning rate regardless of signal-to-noise, so a 1\%-signal estimate produces a full-length step whose direction is 99\% random: a random walk with a 1\% drift, at the scale of the $B$ matrices themselves. The accept-or-undo experiment measures the consequence directly (two thirds of steps lower the held-out objective), and plain SGD, trust regions and best-of-trajectory selection do not fix it, because the signal is spent within 30--50 steps and everything after is walk. The outer loop then compounds the damage: a slightly worse policy proposes fewer parsable and fewer feasible sequences, the next round's pairs are weaker, and the policy falls behind the data it is meant to fit.
+
+\paragraph{A distribution learned from such estimates has almost nothing to learn from.} This is the result the handout's second question asked for, and it is negative for a reason we can quantify. Any adaptation rule for $\Sigma$ that uses the run's own function values receives $2N = 64$ scalars per step. Spent on per-coordinate scales, that is a $\chi^2$ fluctuation of relative size $\sqrt{2/|G|}$ per group, 1.6\% for a tensor, against a spread of $F$ across directions that is dominated by where the directions point; the learned $\sigma$ in Section~\ref{sec:learned} wandered without ever discovering that the $A$ and $B$ matrices differ by a factor ten in scale, a fact that is visible in $\theta$ itself. Spent on directions, as Guided ES and ASEBO do, it builds a subspace from the last $k$ estimates, and those estimates are the noisy ones above: a 64-dimensional subspace of them holds 1.3--1.5\% of the true gradient against 1.28\% for a random subspace, which is to say almost nothing, and the resulting 5--15\% lift in cosine is inside the noise of a single loop. The premise of these methods, a persistent low-dimensional gradient structure that a short history reveals, holds for the policies of a few thousand parameters on which they were introduced; at $4 \times 10^5$ parameters with cosine-0.008 estimates the history is noise about noise. Both variants nevertheless did exactly what they claim, a measurably better-aligned estimator in every round of every loop, and that is what makes the negative result clean: the distributions were learned, the estimator improved, and the loop did not care.
+
+\paragraph{Direction is not the only bottleneck: the ceiling experiment.} The exact-gradient guide is the sharpest finding, because it removes the estimator from the question. A cosine of $0.3$--$0.5$, 35 times the isotropic one and far beyond anything a learned distribution reached, bought $0.003$ on the objective in 100 steps, and its first step cost $0.22$. The learning rate tuned for a noisy estimator is one at which a random sign pattern is harmless and a coherent one is destructive, so the better the direction, the smaller the step must be, and the number of steps must grow accordingly. A good blackbox direction, in other words, wants to be used the way backprop uses the exact gradient: small steps, many of them, each cheap. But each blackbox step costs 64 forward passes where backprop costs three, and so the comparison closes on cost even when the estimator is granted for free. This also explains the one surprise in the ordering of the ablations: the estimator with the best cosine on a fixed minibatch (small $\sigma$ with ranks) gave the worst loop, because ranks fix the magnitude of the estimate and hand Adam a constant-speed walk. Cosine on a minibatch is not a sufficient proxy for loop performance; the held-out objective at equal compute is.
+
+\paragraph{The small model is the best case for the blackbox method, not the worst.} It is natural to suspect that our conclusions are an artefact of using Pythia-70M rather than the paper's 2.8B model. For the replication half of the report that suspicion is right in direction: a 70M policy parses fewer of its own outputs, proposes fewer feasible edits and gains less per round, so our LLOME-versus-GA margin is smaller than the paper's, and our absolute regrets ($0.79$--$0.86$ for SFT against the paper's $0.25$) say nothing about what the paper's model achieves. For the blackbox half the suspicion points the wrong way. Everything that went wrong is a function of $N/d$ and of the cost per evaluation, and both get worse with the model: the same LoRA rank on a 2.8B model has a $d$ several times larger, so the estimate's alignment falls by the square root of that factor at equal $N$, while each of the $2N$ evaluations per step costs forty times more. The mechanism we measured, a 1\%-cosine estimate turned into a full-length step, does not depend on how capable the policy is; a stronger policy would start higher and drift from there. Scaling up would widen the gap to backprop, not close it, and our negative result is therefore conservative.
+
+\paragraph{When the handout's method does make sense, and what would have to change.} Gradient-free optimisation of $\theta$ is the right tool when the objective has no usable gradient. In LLOME the Train step's objective, the log-likelihood of labelled pairs, has an exact gradient at the cost of one backward pass, and replacing it by $2N$ forward passes that recover 1\% of its direction cannot win; the one function in the loop that genuinely has no gradient is the oracle, and Section~\ref{sec:ablations} shows that smoothing it costs the whole oracle budget. Two changes would make the blackbox step competitive on the offline objective, and both are quantitative. Raising $N$ to the order of $d/10$ gives a cosine of about $0.3$, the level the ceiling arm reached, at roughly a thousand times the present compute per step. Cutting $d$ to the order of $10^3$, by optimising far fewer than all LoRA weights (a handful of tensors, a prefix, or a learned low-dimensional reparameterisation), gives the same cosine at $N = 32$, in a regime where learned covariances are known to work; the policy is then a different object from the one the handout asks us to train, and we leave it as the natural follow-up. A third, cheaper change is methodological: judge any estimator by its held-out objective at equal compute and by the drift it induces, never by its cosine alone.
+
+\paragraph{Limitations.} One Ehrlich instance; one seed for the blackbox loops, two for SFT, with the seed spread measured and used in every comparison; a 70M model with LoRA rather than full fine-tuning; SFT only, not MargE or DPO, as the gradient baseline; and no molecular data, the paper's own language-model experiments being on Ehrlich functions only. The scores are quantised, so differences of one level ($1/64$ at the values reached here) between loops are within noise, and we have treated them as such throughout.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We re-implemented Ehrlich functions, the genetic algorithm and the LLOME loop, verified them against the authors' code, and reproduced the paper's central claim at reduced scale: a language model trained on improving pairs beats the genetic algorithm at equal oracle budget, with unique and feasible proposals. We then replaced the gradient-based training step by gradient ascent on the Gaussian smoothing of the same objective, with the gradient estimated by Monte Carlo as the handout prescribes, keeping the oracle budget identical. The blackbox step is a working optimiser, and the loop still beats the genetic algorithm, but it gives back most of the gradient step's gain, and two learned sampling distributions, per-coordinate scales and a gradient-history subspace, improve the estimator measurably without changing the outcome. The cause is the dimension: with 64 evaluations per step in $4 \times 10^5$ dimensions the estimate carries 1\% of the gradient's direction, an adaptive optimiser turns the rest into drift, a distribution learned from such estimates has nothing to learn from, and even a perfect direction at the same step size buys little. These are measurements, not conjectures, and they are the report's main result: they say precisely what the blackbox training step would need, a thousandfold more samples or a thousandfold fewer parameters, to compete with the gradient it replaces.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+
+\section{Notebooks and reproducibility}
+\label{app:notebooks}
+
+Each section of the report corresponds to one notebook in the repository; every notebook caches its results and can be re-run from the cache in minutes.
+
+\begin{center}
+\small
+\begin{tabular}{llp{8.6cm}}
+\toprule
+Notebook & Section & Content \\
+\midrule
+\texttt{01\_ehrlich\_functions} & \ref{sec:background}, \ref{sec:retest} & Ehrlich functions in numpy, checked against \texttt{pytorch-holo} \\
+\texttt{02\_genetic\_algorithm} & \ref{sec:retest} & The paper's GA, five seeds, comparison with the authors' implementation \\
+\texttt{03\_llome\_pipeline\_without\_llm} & \ref{sec:background} & PropEn pairs, iterative refinement, filter, metrics, with a stand-in policy \\
+\texttt{04\_llome\_sft\_baseline\_small\_pythia} & \ref{sec:retest} & LLOME-SFT with Pythia-70M + LoRA, 10 rounds; provides $\theta_1$, $S_1$ \\
+\texttt{05\_llome\_es\_gaussian\_smoothing} & \ref{sec:estimator}--\ref{sec:esloop} & The isotropic blackbox Train step: estimator check, equal compute, loop \\
+\texttt{06\_llome\_es\_learned\_distribution} & \ref{sec:learned} & Learned diagonal $\Sigma$: estimator study (220 runs), granularities, loop \\
+\texttt{07\_llome\_ablations} & \ref{sec:ablations} & Cost, oracle in the loop, shuffled control, warm start, seeds, small-$\sigma$ + ranks loop \\
+\texttt{08\_llome\_es\_guided} & \ref{sec:equal}, \ref{sec:learned} & Tuning grid and drift controls, Guided ES study, equal compute, three loops \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The shared modules under \texttt{common/} hold the Ehrlich function, the GA, the LLOME utilities, the Pythia/LoRA policy, and the three estimators (isotropic, adaptive diagonal, guided). Software: PyTorch, \texttt{transformers} \citep{wolf2020transformers} and \texttt{peft} \citep{mangrulkar2022peft}; the authors' \texttt{pytorch-holo} \citep{holobench} was used only to verify our Ehrlich implementation.
+
+\section{Hyperparameters}
+\label{app:hyper}
+
+\begin{center}
+\small
+\begin{tabular}{lp{8.6cm}l}
+\toprule
+Component & Setting & Source \\
+\midrule
+Ehrlich instance & $L = 32$, $v = 32$, $c = 4$, $k = 4$, $q = 4$, seed 0; band half-width $\lfloor 0.4v \rfloor$, softmax temperature $0.5$ & paper, authors' code \\
+Genetic algorithm & 1000 particles, survival quantile $0.1$, $p_m = 0.005$, $p_r = 0.0882$ & paper App.~A.3.3 \\
+LLOME loop & $n_0 = 10$, $k = 2000$, $T = 10$, $k_n = 30$, $\Delta_x = 0.25$, $n_s = 200$, $n_i = 10$, $n_o = 10$, temperatures $0.6$--$1.6$, at most 50K pairs per round & paper Alg.~1--4 \\
+Filter & feasibility check independent of the oracle, at most 20\% infeasible & ours \\
+Policy & Pythia-70M, LoRA $r = 8$, $\alpha = 16$ on all linear layers, $d = 393{,}216$ & ours \\
+SFT step & one epoch, Adam, lr $10^{-4}$, batch 32 & ours \\
+ES step (nb 5--7) & $N = 32$ antithetic pairs, minibatch of 64 pairs, 200 steps per round, $\sigma = 10^{-3}$, Adam, lr $3\times10^{-4}$ & held-out pairs \\
+ES step (nb 8) & as above with a minibatch of 32 pairs and $\sigma = 10^{-4}$ & 27-run grid at $\theta_1$ \\
+Learned $\Sigma$ & NES rule on $\log\sigma$, centred ranks, Adam, clamp $[10^{-4}, 10^{-1}]$; global, per tensor, or per coordinate & ours \\
+Guided ES & $\alpha = 0.5$, $k = 64$, past-gradient subspace (QR of the last $k$ estimates) & estimator study \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Additional figures}
+\label{app:figures}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{nb2_ga_curves}
+\caption{The genetic algorithm on the instance (one seed): minimum regret, share of unique and feasible proposals, and the number of survivors per round, which the ties in $f$ keep near the whole population.}
+\label{fig:ga}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{nb6_estimator_study}
+\caption{The estimator study of the learned-$\Sigma$ notebook at $\sigma = 10^{-3}$, ten seeds per point: cosine with the exact gradient and slope of $F$ along the estimate for four estimator variants against $N$, and the held-out gain of one Adam step at $N = 32, 64, 128$.}
+\label{fig:nb6study}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{nb6_sigma_heatmap}
+\caption{What the learned diagonal $\Sigma$ learned in 100 steps from $\theta_1$: $\log_{10}\sigma$ per LoRA tensor (left) and per coordinate (middle) over the run, and the final per-coordinate distribution (right). No $A$/$B$ structure appears although the two differ tenfold in scale.}
+\label{fig:sigmaheat}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{nb8_tuning}
+\caption{The tuning grid at $\theta_1$: held-out objective and displacement $\norm{\theta - \theta_1}$ over 100 steps for the isotropic step at its best setting with and without each drift control, and the parse rate against displacement for all 27 runs (colour: held-out objective).}
+\label{fig:tuning}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{nb7_accounting}
+\caption{Compute and wall-clock of the Train step per round for SFT and for the blackbox step of notebooks 5--7, with the inner loop, common to all methods, for scale.}
+\label{fig:accounting}
+\end{figure}
+
+\end{document}

@@ -1,6 +1,6 @@
 # Notebook 8 game plan: learning *directions*, not scales (Guided ES and a weight-scale Sigma)
 
-Status: built 2026-12-14 as `08_llome_es_guided.ipynb` + `common/es_guided.py` (toy-tested; full dry run with a mocked LLM passed). Written while notebook 7 section 6 (sigma = 3e-4 + rank shaping loop) ran.
+Status: built 2026-12-14 as `08_llome_es_guided.ipynb` + `common/es_guided.py` (toy-tested; full dry run with a mocked LLM passed). Run on the pod 2026-12-15 (sections 1-3 in JupyterLab, loops under papermill); results in `results/nb8/`, Conclusions written in the notebook. Outcome: negative for the learned directions (cosine +5-15%, regret unchanged at 0.9375); the exact-gradient ceiling shows the step size, not only the direction, limits ES at this d. Written while notebook 7 section 6 (sigma = 3e-4 + rank shaping loop) ran.
 
 ## 0. What notebook 6 taught us, and what this notebook does about it
 
