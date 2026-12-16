@@ -1,11 +1,4 @@
-"""
-A real language model behind the `Proposer` interface, plus the two things the paper does with it:
-supervised fine-tuning on PropEn pairs (Train step, SFT variant) and a *batched* iterative refinement
-(Alg. 3) so that a small laptop can run the inner loop in minutes instead of hours.
-
-The model is a Pythia checkpoint with LoRA adapters (PEFT). Only the adapters are trained; they are
-also the parameter vector theta that the blackbox-optimisation variant will perturb later.
-"""
+"""Pythia + LoRA behind the `Proposer` interface, SFT on PropEn pairs, and a batched iterative refinement (Alg. 3)."""
 import gc
 import time
 import numpy as np
@@ -29,7 +22,7 @@ def load_lora_pythia(name="EleutherAI/pythia-70m", r=8, alpha=16, device=None,
 
 
 def free_memory(device):
-    """Return cached allocator blocks to the OS between phases (matters on the 8 GB laptop with MPS; harmless on CUDA)."""
+    """Release cached allocator memory between phases."""
     gc.collect()
     if str(device).startswith("mps"): torch.mps.empty_cache()
     elif str(device).startswith("cuda"): torch.cuda.empty_cache()
@@ -71,8 +64,7 @@ def collate(examples, pad_id):
 # ------------------------------------------------------------------ Train step: SFT (paper Sec. 4.2)
 def sft_epochs(model, tok, device, X_in, X_out, epochs=1, batch_size=16, lr=1e-4, weight_decay=0.01,
                seed=0, log_every=50, max_steps=None):
-    """One (or a few) epochs of next-token cross-entropy on the completions. AdamW(0.9, 0.999) as in the paper;
-    the learning rate is higher than the paper's full-fine-tuning values because only LoRA weights move."""
+    """Next-token cross-entropy on the completions, AdamW(0.9, 0.999)."""
     rng = np.random.default_rng(seed)
     examples = encode_pairs(tok, X_in, X_out)
     pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
@@ -98,12 +90,7 @@ def sft_epochs(model, tok, device, X_in, X_out, epochs=1, batch_size=16, lr=1e-4
 
 # ------------------------------------------------------------------ the policy
 class HFProposer(Proposer):
-    """pi_theta(y | x) given by a causal LM: prompt '<inc> [x]' -> completion ' [y]'.
-
-    Besides the three single-input calls of `Proposer`, it offers batched versions that the batched
-    inner loop uses. Generations that do not parse into a valid length-L sequence over {0..v-1} are
-    dropped (and counted, since the paper requires > 90% parsable outputs).
-    """
+    """pi_theta(y | x) from a causal LM: prompt '<inc> [x]' -> completion ' [y]'. Unparsable generations are dropped and counted."""
 
     def __init__(self, model, tok, device, L, v, max_batch=256, ll_batch=16):
         self.model, self.tok, self.device, self.L, self.v = model, tok, device, L, v
@@ -184,9 +171,7 @@ class HFProposer(Proposer):
 # ------------------------------------------------------------------ Alg. 3, batched over seeds
 def iterative_refinement_batched(proposer, X_seed, f_seed, n_s=200, n_i=10, n_o=10,
                                  temperatures=(0.6, 0.8, 1.0, 1.2, 1.4, 1.6), verbose=False):
-    """Same procedure and same outputs as `llome_utils.iterative_refinement`, but every chain step is one
-    batched call over all n_s seeds: a greedy chain, then one sampling chain per temperature in which the
-    most likely of the n_o samples is fed forward. No oracle calls."""
+    """Same as `llome_utils.iterative_refinement`, with one batched model call per chain step. No oracle calls."""
     fz = score_or_zero(f_seed)
     order = np.argsort(-fz, kind="stable")[:n_s]
     X = np.asarray(X_seed)[order]

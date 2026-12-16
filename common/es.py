@@ -1,8 +1,4 @@
-"""
-Blackbox optimisation of the LoRA weights: the Train step of LLOME done by gradient ascent on the Gaussian
-smoothing F_sigma(theta) = E_g F(theta + sigma g), with the gradient (1/sigma) E[F(theta + sigma g) g]
-estimated by Monte Carlo (handout Eq. 9-10). theta is the flat vector of all trainable (LoRA) parameters.
-"""
+"""The Train step of LLOME as gradient ascent on the Gaussian smoothing of F(theta) over the flat LoRA vector, with the Monte Carlo gradient of handout Eq. 9-10."""
 import time
 import numpy as np
 import pandas as pd
@@ -27,10 +23,7 @@ def _loglik(model, ids, lab, att):
 
 # ------------------------------------------------------------------ the blackbox objective
 class OfflineObjective:
-    """F(theta) = sum_i w_i * (1/T_i) log pi_theta(y_i | x_i) / sum_i w_i on a minibatch of labelled pairs.
-
-    weights=None gives the SFT objective (all pairs equal); weights = rewards gives the RL-flavoured one.
-    Weights are normalised to mean 1 so both have the same scale (a per-token log-likelihood, <= 0)."""
+    """F(theta) = weighted mean per-token log pi_theta(y | x) over a minibatch of pairs; weights=None is SFT, weights=rewards the RL-flavoured objective."""
 
     def __init__(self, model, tok, device, X_in, X_out, weights=None, batch_size=64, seed=0):
         self.model, self.device, self.batch_size = model, device, batch_size
@@ -78,14 +71,7 @@ def centered_ranks(x):
 
 
 class GaussianSmoothingES:
-    """Gradient ascent on F_sigma(theta) with the Monte Carlo estimator of handout Eq. 10.
-
-    antithetic=True : (1 / 2 N sigma) sum_i [F(theta + sigma g_i) - F(theta - sigma g_i)] g_i      (2N evaluations)
-    antithetic=False: (1 / N sigma)   sum_i [F(theta + sigma g_i) - F(theta)] g_i                  (N + 1 evaluations;
-                      subtracting F(theta) keeps the estimator unbiased since E[g] = 0, and reduces variance)
-    orthogonal=True : the g_i are made mutually orthogonal (QR), keeping their Gaussian norms.
-    shaping="ranks" : replace the F values by centred ranks (biased, scale-free; Salimans et al. 2017).
-    The step is taken by Adam (or SGD) on the flat parameter vector; the model always holds the current theta."""
+    """Monte Carlo gradient of F_sigma (Eq. 10): antithetic pairs or forward differences, optional orthogonal directions and rank shaping; Adam or SGD step on the flat theta."""
 
     def __init__(self, model, sigma=3e-3, n_pairs=32, lr=1e-3, antithetic=True, orthogonal=False, shaping=None,
                  optimizer="adam", seed=0):
@@ -145,8 +131,7 @@ class GaussianSmoothingES:
 
 
 def run_es(es, F, steps, F_eval=None, eval_batch=None, eval_every=10, log_every=0, tag=""):
-    """ES for `steps` steps on fresh minibatches. Returns a DataFrame with F_sigma per step and F_eval on a fixed
-    held-out batch every `eval_every` steps, plus the cumulative number of forward passes."""
+    """ES for `steps` steps on fresh minibatches; returns per-step F_sigma, held-out F every `eval_every` steps and the forward-pass count."""
     rows, t0, n0 = [], time.time(), F.n_forward
     for k in range(1, steps + 1):
         stats = es.step(F, F.sample_batch())
@@ -161,8 +146,7 @@ def run_es(es, F, steps, F_eval=None, eval_batch=None, eval_every=10, log_every=
 
 
 def backprop_steps(model, F, steps, lr=1e-4, F_eval=None, eval_batch=None, eval_every=10):
-    """Adam on the same minibatch objective with exact gradients (the notebook-4 optimiser), for the equal-compute
-    comparison. One step = one forward + one backward pass (counted as 3 forward-equivalents)."""
+    """Adam with exact gradients on the same objective, for the equal-compute comparison (one step = 3 forward-equivalents)."""
     params = trainable_params(model)
     opt = torch.optim.Adam(params, lr=lr)
     rows, t0, n0 = [], time.time(), F.n_forward

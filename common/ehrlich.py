@@ -1,14 +1,4 @@
-"""
-Ehrlich test functions in plain numpy.
-
-Written from the description in Chen et al. 2024, "LLMs are Highly-Constrained Biophysical
-Sequence Optimizers" (Sec. 3 and Appendix A.1), and aligned with the authors' reference
-implementation (pytorch-holo, holo/test_functions/closed_form/_ehrlich.py) so that numbers
-are directly comparable.
-
-Notation (paper):  V = vocabulary of v states, L = sequence length, c = number of motifs,
-                   k = motif length, q = quantization level (1 <= q <= k).
-"""
+"""Ehrlich test functions (Chen et al. 2024, Sec. 3 and App. A.1) in numpy, matching the authors' pytorch-holo implementation."""
 import numpy as np
 
 
@@ -23,11 +13,7 @@ def banded_mask(v, bandwidth):
 
 
 def sample_transition_matrix(v, bandwidth, rng, softmax_temp=0.5):
-    """Random ergodic transition matrix with banded infeasible transitions (App. A.1.1).
-
-    Steps: randn -> row softmax (temperature tau) -> multiply by a row-shuffled banded mask
-    with the diagonal forced on (self-transitions always feasible) -> renormalise rows.
-    """
+    """Random ergodic transition matrix with banded infeasible transitions (App. A.1.1)."""
     Z = rng.standard_normal((v, v)) / softmax_temp
     Z = Z - Z.max(axis=1, keepdims=True)
     dense = np.exp(Z)
@@ -70,11 +56,7 @@ def sample_dmp(A, init_dist, length, n, rng):
 
 # ---------------------------------------------------------------- the test function
 class Ehrlich:
-    """An Ehrlich function f : V^L -> [0, 1] U {-inf}   (paper Eq. 4 and 5).
-
-    f(x) = prod_i h_q(x, m^(i), s^(i))  if x is feasible under the DMP, else -inf.
-    h_q   = max over anchor positions l of  (#motif elements present at l + s_j) // (k/q) / q.
-    """
+    """Ehrlich function: f(x) = prod_i h_q(x, m_i, s_i) if x is DMP-feasible, else -inf (paper Eq. 4-5)."""
 
     def __init__(self, num_states=32, seq_len=32, num_motifs=4, motif_length=4,
                  quantization=None, seed=0):
@@ -106,8 +88,7 @@ class Ehrlich:
 
     @classmethod
     def from_components(cls, A, motifs, spacing_offsets, quantization=None, seq_len=None):
-        """Build an Ehrlich function from an explicit transition matrix, motifs and offsets
-        (used to cross-check against the authors' implementation)."""
+        """Build from an explicit transition matrix, motifs and offsets (for cross-checks against the authors' code)."""
         self = cls.__new__(cls)
         self.A = np.asarray(A, dtype=float)
         self.pi = stationary_distribution(self.A)

@@ -1,8 +1,4 @@
-"""
-The non-LLM parts of LLOME (Chen et al. 2024, Alg. 1-4 and Sec. 4): reward, PropEn-style
-dataset formatting, text formatting, iterative refinement, filtering, temperature adjustment,
-and the evaluation metrics.  The LLM itself is abstracted behind a tiny `Proposer` interface.
-"""
+"""Non-LLM parts of LLOME (Alg. 1-4): reward, PropEn pairing, text format, iterative refinement, filter, temperature rule, metrics."""
 import numpy as np
 
 
@@ -26,12 +22,7 @@ def fractional_hamming(X, Y):
 
 # ------------------------------------------------------------------ Alg. 2: dataset formatting
 def propen_dataset(X, fvals, k_n=30, delta_x=0.25, kind="pairs", chunk=200):
-    """PropEn-style matching (Alg. 2, Eq. 30-31).
-
-    pairs:   (i, j) with x_j among the k_n nearest neighbours of x_i, d(x_i, x_j) <= delta_x and f(x_j) > f(x_i)
-    triples: (i, j, k) with both x_j, x_k among the neighbours, d <= delta_x, f(x_j) > f(x_i) >= f(x_k)
-    X must be de-duplicated. Returns an integer array of index tuples.
-    """
+    """PropEn matching (Alg. 2): pairs (i, j) and triples (i, j, k) among the k_n nearest neighbours within delta_x. X must be de-duplicated."""
     X = np.asarray(X); fz = score_or_zero(fvals); n = len(X)
     out = []
     for start in range(0, n, chunk):
@@ -91,13 +82,7 @@ class Proposer:
 
 
 class MutationProposer(Proposer):
-    """A deliberately dumb stand-in for the LLM, used only to exercise the pipeline.
-
-    Edits each position with probability base_edit_rate * temperature; a substituted state is
-    drawn from the DMP transition row of its left neighbour, so edits are often (not always)
-    feasible. 'Likelihood' decays with the number of edits, so likelihood-ranking prefers
-    small edits, which mimics a model trained on PropEn pairs with d <= 0.25.
-    """
+    """Stand-in for the LLM: random edits drawn from the DMP transition rows; 'likelihood' decays with the number of edits."""
 
     def __init__(self, A, base_edit_rate=0.05, seed=0):
         self.A = np.asarray(A, dtype=float); self.v = self.A.shape[0]
@@ -129,11 +114,7 @@ class MutationProposer(Proposer):
 # ------------------------------------------------------------------ Alg. 3: iterative refinement
 def iterative_refinement(proposer, X_seed, f_seed, n_s=200, n_i=10, n_o=10,
                          temperatures=(0.6, 0.8, 1.0, 1.2, 1.4, 1.6)):
-    """Inner loop of LLOME. No oracle calls: candidates are ranked by the policy's own likelihood.
-
-    Returns (candidates, likelihoods, parents): unique proposed sequences, the max likelihood with
-    which each was proposed, and the seed index each descends from.
-    """
+    """Inner loop of LLOME (Alg. 3), no oracle calls. Returns (candidates, likelihoods, parents)."""
     fz = score_or_zero(f_seed)
     order = np.argsort(-fz, kind="stable")[:n_s]                         # top n_s seeds by score
     store = {}
@@ -163,8 +144,7 @@ def iterative_refinement(proposer, X_seed, f_seed, n_s=200, n_i=10, n_o=10,
 
 
 def adjust_temperatures(base=(0.6, 0.8, 1.0, 1.2, 1.4, 1.6), avg_hamming=None):
-    """App. A.3.2 anti-collapse rule: raise all temperatures when last round's edits were tiny.
-    (< 0.075 -> +0.6, < 0.1 -> +0.4, < 0.125 -> +0.2; the paper's text has a typo in the last bracket.)"""
+    """App. A.3.2 anti-collapse rule: raise all temperatures when last round's edits were tiny."""
     base = np.array(base)
     if avg_hamming is None: return base
     if avg_hamming < 0.075: return base + 0.6
@@ -175,8 +155,7 @@ def adjust_temperatures(base=(0.6, 0.8, 1.0, 1.2, 1.4, 1.6), avg_hamming=None):
 
 # ------------------------------------------------------------------ Alg. 4: filter
 def filter_candidates(cands, liks, is_feasible, k, p_min=0.0, p_max_infeas=0.2, rng=None):
-    """Keep likelihood > p_min, cap the infeasible share at p_max_infeas, subsample to k.
-    `is_feasible` is the cheap constraint check (no score needed), applied BEFORE oracle labelling."""
+    """Alg. 4: keep likelihood > p_min, cap the infeasible share, subsample to k. Feasibility is checked before oracle labelling."""
     rng = np.random.default_rng() if rng is None else rng
     keep = liks > p_min
     cands, liks, feas = cands[keep], liks[keep], np.asarray(is_feasible)[keep]

@@ -1,14 +1,4 @@
-"""
-Gaussian smoothing with a LEARNED diagonal covariance (notebook 6).
-
-eps ~ N(0, Sigma),  F_Sigma(theta) = E F(theta + eps),  grad_theta F_Sigma = E[ F(theta + eps) Sigma^{-1} eps ].
-Sigma = diag(sigma^2), eps = sigma * g with g ~ N(0, I):
-    grad_theta F_Sigma      = E[ F(theta + sigma*g) * g / sigma ]            (elementwise; Eq. 10 when sigma is a scalar)
-    d F_Sigma / d log sigma_j = E[ F(theta + sigma*g) * (g_j^2 - 1) ]          (natural-evolution-strategies rule)
-sigma is shared within groups of coordinates ("global": 1 group, "matrix": one per LoRA tensor, "coord": one per
-coordinate); the gradient w.r.t. a group's log sigma is the sum of the per-coordinate ones. Both theta and log sigma
-are stepped by Adam; the sigma update uses centred-rank fitness and log sigma is clamped.
-"""
+"""Gaussian smoothing with a learned diagonal covariance: one sigma per group of coordinates (global, per LoRA tensor, per coordinate), updated by the NES rule dF_Sigma/dlog sigma_j = E[F (g_j^2 - 1)]."""
 import re
 import numpy as np
 import torch
@@ -27,14 +17,7 @@ def short_name(name):
 
 
 class AdaptiveGaussianES(GaussianSmoothingES):
-    """Antithetic ES with a learned diagonal sigma at one of three granularities.
-
-    granularity: "global" | "matrix" | "coord"
-    sigma0     : initial sigma (all coordinates)
-    lr_sigma   : Adam step on log sigma; learn_sigma=False freezes sigma (then this is exactly the isotropic
-                 estimator when all sigma are equal)
-    sigma_min/max: clamp
-    """
+    """Antithetic ES with a learned diagonal sigma at granularity 'global', 'matrix' or 'coord'; learn_sigma=False gives the isotropic estimator."""
 
     def __init__(self, model, granularity="matrix", sigma0=3e-3, n_pairs=32, lr=1e-3, lr_sigma=0.02,
                  sigma_min=1e-4, sigma_max=1e-1, shaping=None, learn_sigma=True, seed=0):
@@ -81,7 +64,7 @@ class AdaptiveGaussianES(GaussianSmoothingES):
     # ---------------------------------------------------------------- estimator
     @torch.no_grad()
     def estimate_gradient(self, F, batch, G=None):
-        """Returns (grad_hat for theta, stats); also stores the gradient w.r.t. log sigma. Leaves the model at theta."""
+        """Returns (grad_hat for theta, stats) and stores the log-sigma gradient. Leaves the model at theta."""
         theta, s = self.theta.data, self.sigma_vec
         G = torch.randn(self.n, self.d, generator=self.gen, device=self.device) if G is None else G
         Fp = torch.empty(self.n, device=self.device); Fm = torch.empty(self.n, device=self.device)
@@ -115,16 +98,14 @@ class AdaptiveGaussianES(GaussianSmoothingES):
         return stats
 
     def set_theta(self, theta, reset_sigma=False):
-        """Reset Adam on theta and move the model to theta. sigma is kept unless reset_sigma (it is landscape
-        geometry, not progress on one round's pairs)."""
+        """Reset Adam on theta and move the model to theta; sigma is kept unless reset_sigma."""
         super().set_theta(theta)
         if reset_sigma:
             self.set_log_sigma(torch.full((self.n_groups,), float(np.log(self.sigma)), device=self.device))
 
 
 def cosine_check(model, F, batch, g_true, sigma, n_pairs=32, reps=3, seed=0, log_sigma=None, groups_like=None):
-    """Repeat the estimator `reps` times at the model's current theta and return the cosines with g_true.
-    sigma: scalar (isotropic) or, with log_sigma + groups_like (an AdaptiveGaussianES), its learned sigma."""
+    """Repeat the estimator `reps` times at the current theta; returns the cosines with g_true for an isotropic or a learned sigma."""
     out = []
     for r in range(reps):
         if groups_like is None:

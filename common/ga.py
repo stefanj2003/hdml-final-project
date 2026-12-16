@@ -1,9 +1,4 @@
-"""
-Genetic algorithm baseline of Chen et al. 2024, App. A.3.3 (Algorithms 5, 6, 7), in numpy.
-
-Hyperparameters used in the paper: n = 1000 particles, survival quantile alpha = 0.1,
-mutation probability p_m = 0.005 (also 0.01), recombination probability p_r = 0.0882.
-"""
+"""Genetic algorithm baseline of Chen et al. 2024, App. A.3.3 (Alg. 5-7), in numpy."""
 import numpy as np
 
 
@@ -26,12 +21,7 @@ def recombine(X_top, p_r, n, rng):
 
 def genetic_algorithm(f, x0, num_rounds, n=1000, alpha=0.1, p_m=0.005, p_r=0.0882,
                       seed=0, infeasible_value=0.0, verbose=False):
-    """Alg. 5. Returns the best sequence found plus the full history of evaluated sequences
-    (the oracle-labelled data that seeds LLOME).
-
-    f must be callable on an (n, L) array and return scores with -inf for infeasible rows.
-    For selection, infeasible scores are replaced by `infeasible_value` (the paper uses 0).
-    """
+    """Alg. 5. Returns the best sequence and the history of all evaluated sequences; infeasible scores count as `infeasible_value` for selection."""
     rng = np.random.default_rng(seed)
     v, L = f.v, f.L
     x0 = np.asarray(x0).reshape(L)
